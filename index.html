@@ -8,7 +8,7 @@
 <!-- Pinax — MIT License — Copyright (c) 2026 Brad Stefanov (snicker02). Created with help from Claude AI. -->
 <link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
 <script src="https://snicker02.github.io/snicker-kit.js"></script>
-<link rel="stylesheet" href="pinax.css?v=1.0.0">
+<link rel="stylesheet" href="pinax.css?v=1.0.1">
 <meta name="application-name" content="Pinax">
 <script src="snicker-ui.js?v=1.0.1"></script>
 <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
@@ -36,7 +36,11 @@
     </div>
   </div>
 
-  <div id="pbar" class="pnx-pbar" role="listbox" aria-label="Palette"></div>
+  <div id="pbarWrap" class="pnx-pbarwrap" hidden>
+    <div id="pbar" class="pnx-pbar" role="listbox" aria-label="Palette"></div>
+    <button type="button" id="pbarL" class="pnx-pbarbtn pnx-l" aria-label="Scroll the palette left" tabindex="-1" hidden>‹</button>
+    <button type="button" id="pbarR" class="pnx-pbarbtn pnx-r" aria-label="Scroll the palette right" tabindex="-1" hidden>›</button>
+  </div>
 
   <div id="welcome" class="pnx-welcome">
     <div class="pnx-card">
@@ -145,7 +149,7 @@
   </div>
   <div id="gallery" class="pnx-gallery" data-sk="keep"></div>
   <p class="pnx-note" id="storeInfo"></p>
-  <p class="pnx-credit">Pinax v1.0.0 · MIT · © 2026 Brad Stefanov (snicker02)<br>Created with help from Claude AI</p>
+  <p class="pnx-credit">Pinax v1.0.1 · MIT · © 2026 Brad Stefanov (snicker02)<br>Created with help from Claude AI</p>
 </section>
 
 </div>
@@ -153,7 +157,7 @@
 <input type="file" id="fPick" accept="image/*" hidden>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
 
-<script src="pbn-core.js?v=1.0.0"></script>
-<script src="app.js?v=1.0.0"></script>
+<script src="pbn-core.js?v=1.0.1"></script>
+<script src="app.js?v=1.0.1"></script>
 </body>
 </html>

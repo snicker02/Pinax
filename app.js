@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var APP = 'Pinax', VERSION = '1.0.0', NS = 'Pinax.';
+  var APP = 'Pinax', VERSION = '1.0.1', NS = 'Pinax.';
   var PBN = window.PBN;
 
   var PRESETS = {
@@ -477,7 +477,8 @@
       b.innerHTML = '<b>' + (i + 1) + '</b><small></small>';
       bar.appendChild(b);
     }
-    updateBar(true);
+    $('pbarWrap').hidden = false; $('pbar').scrollLeft = 0;
+    updateBar(true); requestAnimationFrame(barEdges);
   }
   function updateBar(colorsToo) {
     var bs = $('pbar').children;
@@ -490,7 +491,42 @@
       b.title = 'Colour ' + (i + 1) + ' · ' + (P.remain[i] ? P.remain[i] + ' left' : 'done');
     }
   }
-  $('pbar').addEventListener('click', function (e) { var b = e.target.closest('.pnx-sw'); if (b && P) selectColor(+b.dataset.i); });
+  $('pbar').addEventListener('click', function (e) { var b = e.target.closest('.pnx-sw'); if (b && P && !barDrag.moved) selectColor(+b.dataset.i); });
+  // the palette bar scrolls sideways: mouse wheel, mouse drag, the ‹ › buttons, touch swipe (native)
+  var pbar = $('pbar'), barDrag = { id: null, moved: false };
+  function barEdges() {
+    var max = pbar.scrollWidth - pbar.clientWidth, l = max > 1 && pbar.scrollLeft > 1, r = max > 1 && pbar.scrollLeft < max - 1;
+    $('pbarWrap').classList.toggle('more-l', l); $('pbarWrap').classList.toggle('more-r', r);
+    $('pbarL').hidden = !l; $('pbarR').hidden = !r;
+  }
+  pbar.addEventListener('scroll', barEdges, { passive: true });
+  addEventListener('resize', barEdges);
+  pbar.addEventListener('wheel', function (e) {
+    if (pbar.scrollWidth <= pbar.clientWidth) return;
+    var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (e.deltaMode === 1) d *= 32;
+    e.preventDefault(); e.stopPropagation();
+    pbar.scrollLeft += d;
+  }, { passive: false });
+  pbar.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    barDrag = { id: e.pointerId, x0: e.clientX, s0: pbar.scrollLeft, moved: false };
+  });
+  pbar.addEventListener('pointermove', function (e) {
+    if (barDrag.id !== e.pointerId) return;
+    var dx = e.clientX - barDrag.x0;
+    if (!barDrag.moved && Math.abs(dx) > 5) { barDrag.moved = true; pbar.classList.add('dragging'); try { pbar.setPointerCapture(e.pointerId); } catch (er) {} }
+    if (barDrag.moved) pbar.scrollLeft = barDrag.s0 - dx;
+  });
+  function barUp(e) {
+    if (barDrag.id !== e.pointerId) return;
+    barDrag.id = null; pbar.classList.remove('dragging');
+    if (barDrag.moved) setTimeout(function () { barDrag.moved = false; }, 0);   // the click that ends a drag selects nothing
+  }
+  pbar.addEventListener('pointerup', barUp); pbar.addEventListener('pointercancel', barUp);
+  function barPage(dir) { pbar.scrollBy({ left: dir * Math.max(120, pbar.clientWidth * 0.8), behavior: 'smooth' }); }
+  $('pbarL').addEventListener('click', function () { barPage(-1); });
+  $('pbarR').addEventListener('click', function () { barPage(1); });
   function selectColor(i) {
     if (!P) return;
     P.sel = i; updateBar(false); buildHighlight(); hint = null;
@@ -645,7 +681,7 @@
     requestDraw();
   }
   function viewRect() {   // the part of the view not covered by the top tools and the palette bar (CSS px)
-    var r = cv.getBoundingClientRect(), top = 52, bot = $('pbar').offsetHeight ? $('pbar').offsetHeight + 12 : 8;
+    var r = cv.getBoundingClientRect(), top = 52, bot = $('pbarWrap').offsetHeight ? $('pbarWrap').offsetHeight + 12 : 8;
     if (r.height < 260) { top = 46; }
     return { x0: 6, y0: top, x1: r.width - 6, y1: Math.max(top + 40, r.height - bot), w: r.width, h: r.height };
   }
@@ -996,7 +1032,7 @@
     setIndex(index().filter(function (m) { return m.id !== id; }));
     if (P && P.id === id) {
       P = null; lsDel('current'); H = { undo: [], redo: [] };
-      $('pbar').innerHTML = ''; $('palList').innerHTML = ''; $('welcome').hidden = false; $('topbar').hidden = true; $('regionInfo').textContent = '';
+      $('pbar').innerHTML = ''; $('pbarWrap').hidden = true; $('palList').innerHTML = ''; $('welcome').hidden = false; $('topbar').hidden = true; $('regionInfo').textContent = '';
       syncTools(); requestDraw();
     }
     renderGallery();

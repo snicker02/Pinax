@@ -4,7 +4,7 @@
 
 Unlike most paint-by-numbers apps, **you choose every colour**: change any palette colour and every region with that number follows, give a single region a different number, lock the palette, or start from a preset palette.
 
-Version 1.0.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
+Version 1.0.1 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
 
 ## Using it
 
@@ -65,6 +65,11 @@ node test/app.test.js /path/to/snicker02.github.io
 ```
 
 `npm test` runs the syntax checks, the pipeline tests and the app test. The core test covers a high-resolution photo, a flat illustration, a low-contrast image and a preset palette. For each it checks that every region is connected, has a label inside it, meets the minimum size, and rebuilds identically from storage. The app test paints through pointer events at several zoom levels, and covers drag vs tap, pinch, long-press, undo/redo, live palette edits, save and reload, the storage-full path, the gallery, confirm/apply and export names. Give it a local checkout of the site (the third command) to test with snicker-kit in place.
+
+## Changelog
+
+- **1.0.1**: the colour bar under the picture scrolls with a mouse: the wheel scrolls it sideways, you can drag it, and ‹ › buttons appear at an end with more colours past it (the edges fade too).
+- **1.0.0**: first version.
 
 ## License
 
