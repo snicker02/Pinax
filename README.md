@@ -1,0 +1,73 @@
+# Pinax
+
+**Paint by numbers from your own pictures.** Load any photo or drawing and Pinax turns it into a numbered puzzle: flat regions, each labelled with the number of a palette colour. Pick a colour, tap the regions with its number, and watch the picture come together.
+
+Unlike most paint-by-numbers apps, **you choose every colour**: change any palette colour and every region with that number follows, give a single region a different number, lock the palette, or start from a preset palette.
+
+Version 1.0.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
+
+## Using it
+
+1. **Open a picture**: *Choose picture*, *Camera* (phones), drag and drop onto the view, or *Sample*.
+2. **Paint**: pick a colour in the bar under the picture and tap a region with that number. The wrong number gives a short shake, with no penalty.
+   - Drag to move, pinch or mouse wheel to zoom. A drag never paints.
+   - **Hold** (or right-click) a region to give it another number.
+   - Tools on the view: fit, highlight every region of this number, hint, undo/redo, numbers on/off, the original picture faintly underneath, finished-colour preview, full view.
+3. **Colours** (Palette): tap a colour to change it, live. *Colours come from* the picture, a **locked** palette (keeps your colours when you re-make the puzzle) or a preset (Classic paints, Pastels, Earth tones, Vivid, Portrait, Greys). *Re-generate palette* tries a fresh mix from the picture.
+4. **Regions**: smallest region size, merge thin slivers, outline darkness, number size.
+5. **Puzzles**: progress saves automatically. Open or delete saved puzzles here.
+6. **Export** (top bar): the artwork as PNG/JPG/WebP at any size, a **printable template** (outlines, numbers and a colour key), or the finished colours. Files are named `Pinax YYMMDDHHmm.png`.
+
+*Confirm changes before applying* (Picture) is on by default. With it on, settings that re-make the puzzle wait for **Apply** (or Enter). Re-making a puzzle clears its painting, and Pinax asks first.
+
+Keys: ← → colour · H highlight · I hint · N numbers · O original · P preview · 0 fit · Ctrl/⌘Z undo · E export · ? help.
+
+## How it works
+
+`pbn-core.js` is the pipeline. It has no DOM, so the same code runs in the browser and in the Node tests:
+
+1. Downscale to the working size (default 900 px on the long side).
+2. Optional edge-preserving smoothing (bilateral filter, 0–3 passes), then a 3×3 majority filter for specks.
+3. k-means++ in CIE Lab on up to 40 000 samples (seeded, so results repeat), then every pixel snaps to its nearest palette colour.
+4. Regions are 4-connected components. Every region under the minimum size, or only 1–2 px wide, merges into the touching region with the closest colour. The pass repeats until nothing changes. A merge always joins a connected region to a neighbour, and the final labels come from a fresh connected-components pass, so no region can be split.
+5. Each number sits at the region's pole of inaccessibility: the deepest point from an exact Euclidean distance transform, centred among near-ties. Its size fits that inscribed circle. Numbers too small to read at the current zoom are hidden, and they appear as you zoom in. Every region has one and is always tappable.
+6. Outlines render at 2× (Scale2x rounds diagonal stair-steps) and are drawn down for anti-aliasing. Close up, they switch to thin vector edges.
+
+Painting uses a label map and palette lookup. A tap rewrites only that region's box of the fill layer.
+
+Storage: the palette-index map is run-length encoded and deflated. The working picture is saved as JPEG for the underlay and for re-making the puzzle. If storage is full, the picture is saved smaller, and then left out, so the puzzle itself still saves.
+
+## Files
+
+| File | |
+|---|---|
+| `index.html` | page and settings markup |
+| `app.js` | UI: view, painting, palette editor, saving, export |
+| `pbn-core.js` | the pipeline (also runs in Node) |
+| `pinax.css` | styles |
+| `snicker-ui.js` | shared themes + export file names (copy of the site-root file) |
+| `test/` | `core.test.js` (pipeline) and `app.test.js` (whole app in jsdom + node-canvas) |
+
+The desktop layout (section rail, floating palettes, Export panel, search) and the phone layout (docked view with tabs) come from **snicker-kit**, loaded from `https://snicker02.github.io/`. If the kit can't load (offline, `file://`), Pinax falls back to a plain side-panel layout.
+
+## Tests
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
+
+```bash
+node test/app.test.js /path/to/snicker02.github.io
+```
+
+`npm test` runs the syntax checks, the pipeline tests and the app test. The core test covers a high-resolution photo, a flat illustration, a low-contrast image and a preset palette. For each it checks that every region is connected, has a label inside it, meets the minimum size, and rebuilds identically from storage. The app test paints through pointer events at several zoom levels, and covers drag vs tap, pinch, long-press, undo/redo, live palette edits, save and reload, the storage-full path, the gallery, confirm/apply and export names. Give it a local checkout of the site (the third command) to test with snicker-kit in place.
+
+## License
+
+MIT © 2026 Brad Stefanov (snicker02). See [LICENSE](LICENSE).
+
+Created with help from Claude AI.
