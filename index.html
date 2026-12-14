@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pinax — paint by numbers from your own pictures</title>
+<meta name="description" content="Turn any picture into a paint-by-numbers puzzle, choose every colour yourself, and paint it on your phone or computer.">
+<!-- Pinax — MIT License — Copyright (c) 2026 Brad Stefanov (snicker02). Created with help from Claude AI. -->
+<link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
+<script src="https://snicker02.github.io/snicker-kit.js"></script>
+<link rel="stylesheet" href="pinax.css?v=1.0.0">
+<meta name="application-name" content="Pinax">
+<script src="snicker-ui.js?v=1.0.1"></script>
+<!-- GoatCounter analytics (privacy-friendly, no cookies) -->
+<script data-goatcounter="https://snicker02.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+</head>
+<body class="pnx">
+
+<!-- the view: canvas, play bar, tools, overlays -->
+<div id="viewer" class="pnx-viewer">
+  <canvas id="cv" aria-label="Puzzle. Tap a region to paint it with the selected colour; long-press to change its number."></canvas>
+
+  <div id="topbar" class="pnx-top">
+    <div id="prog" class="pnx-prog" title="Regions painted"><span id="progPct">0%</span><small id="progN"></small></div>
+    <div class="pnx-tools" id="tools">
+      <button type="button" id="tFit" class="pnx-tool" title="Fit the picture to the view (0)" aria-label="Fit to view"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+      <button type="button" id="tHi" class="pnx-tool" title="Highlight every region of the selected number (H)" aria-label="Highlight this number"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="2.4"/></svg></button>
+      <button type="button" id="tHint" class="pnx-tool" title="Hint: show one region of the selected number (I)" aria-label="Hint"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 11.2c0-1.6-2.1-2.6-2.1-5A4.5 4.5 0 018 1.8a4.5 4.5 0 014.5 4.4c0 2.4-2.1 3.4-2.1 5z"/><path d="M6 13.4h4M6.8 15h2.4"/></svg></button>
+      <button type="button" id="tUndo" class="pnx-tool" title="Undo" aria-label="Undo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2L2 6.2l3 3"/><path d="M2.4 6.2H9.5a4 4 0 010 8H6"/></svg></button>
+      <button type="button" id="tRedo" class="pnx-tool" title="Redo" aria-label="Redo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 3.2l3 3-3 3"/><path d="M13.6 6.2H6.5a4 4 0 000 8H10"/></svg></button>
+      <button type="button" id="tNum" class="pnx-tool" title="Show / hide numbers (N)" aria-label="Numbers"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5L4.8 13.5M11.2 2.5L10 13.5M2.6 5.8h11M2 10.2h11"/></svg></button>
+      <button type="button" id="tUnder" class="pnx-tool" title="Show / hide the original picture faintly underneath (O)" aria-label="Original underneath"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.5"/><path d="M2.5 12l3.8-4.2 2.6 2.6 1.8-1.8 3 3.2"/><circle cx="10.8" cy="5.8" r="1.2"/></svg></button>
+      <button type="button" id="tPrev" class="pnx-tool" title="Show the finished colours (P)" aria-label="Finished preview"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.6 6.5-4.6S14.5 8 14.5 8 12.1 12.6 8 12.6 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2.1"/></svg></button>
+      <button type="button" id="tFull" class="pnx-tool" title="Give the picture the whole screen" aria-label="Full view"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2H2v3.5M10.5 2H14v3.5M14 10.5V14h-3.5M2 10.5V14h3.5"/></svg></button>
+    </div>
+  </div>
+
+  <div id="pbar" class="pnx-pbar" role="listbox" aria-label="Palette"></div>
+
+  <div id="welcome" class="pnx-welcome">
+    <div class="pnx-card">
+      <h1>Pinax</h1>
+      <p>Turn any picture into a paint-by-numbers puzzle, then paint it.</p>
+      <div class="pnx-wbtns">
+        <button type="button" class="pnx-big" id="wPick">Choose a picture</button>
+        <button type="button" class="pnx-big pnx-alt" id="wCam">Take a photo</button>
+        <button type="button" class="pnx-big pnx-alt" id="wSample">Try a sample</button>
+      </div>
+      <p class="pnx-small">Or drop a picture here. Everything stays on this device.</p>
+      <p class="pnx-credit">Created with help from Claude AI</p>
+    </div>
+  </div>
+
+  <div id="busy" class="pnx-busy" hidden><div class="pnx-card"><div class="pnx-spin"></div><b id="busyT">Working…</b><small id="busyS"></small></div></div>
+
+  <div id="recolor" class="pnx-pop" hidden>
+    <div class="pnx-card">
+      <div class="pnx-pophead"><b id="recolorT">Change this region's number</b><button type="button" class="pnx-x" id="recolorX" aria-label="Close">✕</button></div>
+      <div id="recolorGrid" class="pnx-rgrid"></div>
+      <button type="button" class="pnx-btn" id="recolorReset">Back to its own number</button>
+    </div>
+  </div>
+
+  <div id="done" class="pnx-done" hidden>
+    <canvas id="confetti"></canvas>
+    <div class="pnx-card">
+      <h2>Finished! 🎉</h2>
+      <p>Every region is painted.</p>
+      <div class="pnx-wbtns">
+        <button type="button" class="pnx-big" id="dSave">Save the picture</button>
+        <button type="button" class="pnx-big pnx-alt" id="dLook">Look at it</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="drop" class="pnx-drop" hidden><div>Drop the picture to make a puzzle</div></div>
+</div>
+
+<!-- settings: plain controls; snicker-kit turns them into palettes (desktop) and tabs (phone) -->
+<div id="panels" class="pnx-panels">
+
+<section id="secImage" class="pnx-sec">
+  <h3>Picture</h3>
+  <div class="row pnx-btnrow">
+    <button type="button" id="bPick">Choose picture</button>
+    <button type="button" id="bCam">Camera</button>
+    <button type="button" id="bSample">Sample</button>
+  </div>
+  <div class="row" data-wide><label for="sSize">Working size (long side)</label><input type="range" id="sSize" min="300" max="2000" step="50" value="900"><span class="val" id="sSizeV">900 px</span></div>
+  <div class="row"><label for="sSmooth">Smoothing</label><input type="range" id="sSmooth" min="0" max="3" step="1" value="1"><span class="val" id="sSmoothV">Light</span></div>
+  <label class="row" data-wide><input type="checkbox" id="cConfirm" checked> Confirm changes before applying</label>
+  <p class="pnx-note">Changing these makes a new puzzle from the picture; painting so far is cleared.</p>
+</section>
+
+<section id="secPalette" class="pnx-sec">
+  <h3>Palette</h3>
+  <div class="row" data-wide><label for="sPalMode">Colours come from</label>
+    <select id="sPalMode">
+      <option value="image">The picture</option>
+      <option value="locked">Locked: keep these colours</option>
+      <option value="preset:classic">Preset: Classic paints</option>
+      <option value="preset:pastel">Preset: Pastels</option>
+      <option value="preset:earth">Preset: Earth tones</option>
+      <option value="preset:vivid">Preset: Vivid</option>
+      <option value="preset:portrait">Preset: Portrait</option>
+      <option value="preset:grey">Preset: Greys</option>
+    </select></div>
+  <div class="row"><label for="sColors">Colours</label><input type="range" id="sColors" min="4" max="40" step="1" value="16"><span class="val" id="sColorsV">16</span></div>
+  <div class="row pnx-btnrow">
+    <button type="button" id="bRegen" title="A fresh palette from the picture (each press tries a new mix)">Re-generate palette</button>
+    <button type="button" id="bResetCols" title="Undo your colour edits: back to the colours found in the picture">Reset colours</button>
+  </div>
+  <p class="pnx-note">Tap a colour to change it; every region with that number follows. Long-press (or right-click) a region in the picture to give it another number.</p>
+  <div id="palList" class="pnx-pallist" data-sk="keep"></div>
+</section>
+
+<section id="secRegions" class="pnx-sec">
+  <h3>Regions</h3>
+  <div class="row" data-wide><label for="sMin">Smallest region</label><input type="range" id="sMin" min="10" max="600" step="5" value="60"><span class="val" id="sMinV">60 px</span></div>
+  <label class="row" data-wide><input type="checkbox" id="cThin" checked> Merge thin slivers</label>
+  <div class="row" data-wide><label for="sLine">Outline darkness</label><input type="range" id="sLine" min="0.1" max="1" step="0.05" value="0.7"><span class="val" id="sLineV">70%</span></div>
+  <div class="row"><label for="sLab">Number size</label><input type="range" id="sLab" min="0.5" max="1.6" step="0.05" value="1"><span class="val" id="sLabV">100%</span></div>
+  <div class="row" data-wide><label for="sLabMin">Hide numbers under</label><input type="range" id="sLabMin" min="4" max="14" step="1" value="7"><span class="val" id="sLabMinV">7 px</span></div>
+  <p class="pnx-note" id="regionInfo"></p>
+</section>
+
+<section id="secView" class="pnx-sec">
+  <h3>View</h3>
+  <label class="row"><input type="checkbox" id="cNum" checked> Show numbers</label>
+  <label class="row" data-wide><input type="checkbox" id="cUnder"> Original underneath</label>
+  <div class="row" data-wide><label for="sUnder">Original strength</label><input type="range" id="sUnder" min="0.05" max="0.8" step="0.05" value="0.3"><span class="val" id="sUnderV">30%</span></div>
+  <label class="row" data-wide><input type="checkbox" id="cPrev"> Finished preview</label>
+  <label class="row" data-wide><input type="checkbox" id="cHi"> Highlight this number</label>
+  <label class="row" data-wide><input type="checkbox" id="cAnim" checked> Fill animation</label>
+  <p class="pnx-note pnx-hint-mouse">Drag to move, wheel to zoom, click to paint, right-click or hold to change a region's number.</p>
+  <p class="pnx-note pnx-hint-touch">Drag to move, pinch to zoom, tap to paint, hold to change a region's number.</p>
+</section>
+
+<section id="secPuzzles" class="pnx-sec">
+  <h3>Puzzles</h3>
+  <div class="row pnx-btnrow">
+    <button type="button" id="bNew">New from picture</button>
+    <button type="button" id="bExpTpl" title="A blank numbered page with a colour key, for printing">Printable template</button>
+  </div>
+  <div id="gallery" class="pnx-gallery" data-sk="keep"></div>
+  <p class="pnx-note" id="storeInfo"></p>
+  <p class="pnx-credit">Pinax v1.0.0 · MIT · © 2026 Brad Stefanov (snicker02)<br>Created with help from Claude AI</p>
+</section>
+
+</div>
+
+<input type="file" id="fPick" accept="image/*" hidden>
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+
+<script src="pbn-core.js?v=1.0.0"></script>
+<script src="app.js?v=1.0.0"></script>
+</body>
+</html>

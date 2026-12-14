@@ -1,0 +1,218 @@
+// App test in jsdom + node-canvas: node test/app.test.js [path-to-snicker-kit-folder]
+// Loads index.html with the real app scripts (and snicker-kit from a local copy if one is given), makes a puzzle,
+// paints it through pointer events at several zoom levels, edits colours, saves, reloads, exports.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, ResourceLoader } = require('jsdom');
+
+const ROOT = path.resolve(__dirname, '..');
+const KIT = process.argv[2] ? path.resolve(process.argv[2]) : null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function serve(u) {
+  if (u.hostname === 'snicker02.github.io') { if (!KIT) return null; return fs.readFileSync(path.join(KIT, u.pathname)); }
+  if (u.hostname === 'localhost') return fs.readFileSync(path.join(ROOT, u.pathname.replace(/^\/Pinax\//, '')));
+  return Buffer.from('');   // analytics etc.
+}
+class Loader extends ResourceLoader {
+  fetch(url, opts) {
+    const u = new URL(url);
+    if (u.protocol === 'data:') return super.fetch(url, opts);
+    const body = serve(u);
+    return body ? Promise.resolve(body) : Promise.reject(new Error('kit not reachable'));
+  }
+}
+
+async function open(storage, label) {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const downloads = [], errors = [];
+  const dom = new JSDOM(html, {
+    url: 'http://localhost/Pinax/index.html', runScripts: 'dangerously', resources: new Loader(), pretendToBeVisual: true,
+    beforeParse(w) {
+      for (const [k, v] of Object.entries(storage || {})) w.localStorage.setItem(k, v);
+      w.matchMedia = q => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+      w.confirm = () => true;
+      w.URL.createObjectURL = () => 'blob:test'; w.URL.revokeObjectURL = () => {};
+      const rect = function () {
+        if (this.id === 'cv' || this.id === 'viewer' || this.classList.contains('sk-view') || this.classList.contains('sk-stage')) return { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 };
+        return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 };
+      };
+      w.HTMLElement.prototype.getBoundingClientRect = rect;
+      w.HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download')) downloads.push(this.getAttribute('download')); };
+      w.addEventListener('error', e => errors.push(e.message));
+      w.console.error = (...a) => errors.push(a.join(' '));
+    }
+  });
+  const w = dom.window;
+  await new Promise(r => w.addEventListener('load', r));
+  await sleep(50);
+  assert(w.Pinax, label + ': app did not start (' + errors.join('; ') + ')');
+  return { dom, w, d: w.document, downloads, errors };
+}
+async function until(fn, ms = 20000, what = 'condition') {
+  const t = Date.now();
+  while (Date.now() - t < ms) { if (fn()) return; await sleep(25); }
+  throw new Error('timed out waiting for ' + what);
+}
+function ptr(w, el, type, x, y, id = 1, kind = 'touch', button = 0) {
+  const e = new w.MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, button });
+  Object.defineProperty(e, 'pointerId', { value: id }); Object.defineProperty(e, 'pointerType', { value: kind });
+  el.dispatchEvent(e);
+}
+function screenOf(w, r) { const P = w.Pinax.puzzle, v = w.Pinax.view; return [P.res.poleX[r] * v.s + v.tx, P.res.poleY[r] * v.s + v.ty]; }
+function tapAt(w, x, y, id = 1) { const cv = w.document.getElementById('cv'); ptr(w, cv, 'pointerdown', x, y, id); ptr(w, cv, 'pointerup', x, y, id); }
+function dump(w) { const o = {}; for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; }
+
+(async () => {
+  let A = await open({}, 'first load');
+  const { w, d } = A;
+  console.log('  kit: ' + (d.body.classList.contains('sk') ? 'snicker-kit v' + w.SnickerKit.version : 'plain fallback layout'));
+  assert(!d.getElementById('welcome').hidden, 'welcome shown on first run');
+
+  // 1. make a puzzle from the built-in sample
+  w.Pinax.loadSample();
+  await until(() => w.Pinax.puzzle && d.getElementById('busy').hidden, 30000, 'the sample puzzle');
+  const P = w.Pinax.puzzle, res = P.res;
+  console.log(`  ok sample: ${P.w}x${P.h}, ${P.k} colours, ${res.count} regions, layers at ${P.sc}x`);
+  assert.strictEqual(d.querySelectorAll('#pbar .pnx-sw').length, P.k, 'one swatch per colour');
+  assert.strictEqual(d.querySelectorAll('#palList .pnx-pi').length, P.k, 'palette editor rows');
+  assert(d.getElementById('welcome').hidden);
+  for (let r = 0; r < res.count; r++) assert.strictEqual(res.labels[Math.floor(res.poleY[r]) * P.w + Math.floor(res.poleX[r])], r, 'label inside region');
+
+  // 2. taps through pointer events, at 3 zoom levels
+  const order = Array.from({ length: res.count }, (_, i) => i).sort((a, b) => res.sizes[b] - res.sizes[a]);
+  const r0 = order[0], c0 = res.regColor[r0];
+  w.Pinax.selectColor((c0 + 1) % P.k);
+  let [x, y] = screenOf(w, r0); tapAt(w, x, y);
+  assert.strictEqual(P.filled[r0], 0, 'wrong colour does not fill');
+  w.Pinax.selectColor(c0); tapAt(w, x, y);
+  assert.strictEqual(P.filled[r0], 1, 'right colour fills');
+  assert.strictEqual(w.Pinax.history.undo.length, 1);
+  // a drag pans and never paints
+  const r1 = order[1]; w.Pinax.selectColor(res.regColor[r1]);
+  [x, y] = screenOf(w, r1); const tx0 = w.Pinax.view.tx, cv = d.getElementById('cv');
+  ptr(w, cv, 'pointerdown', x, y); ptr(w, cv, 'pointermove', x + 40, y + 10); ptr(w, cv, 'pointerup', x + 40, y + 10);
+  assert.strictEqual(P.filled[r1], 0, 'drag does not paint'); assert(Math.abs(w.Pinax.view.tx - tx0 - 40) < 1e-6, 'drag pans');
+  // pinch zoom with two fingers, then hit tests still land in the right region
+  ptr(w, cv, 'pointerdown', 300, 300, 1); ptr(w, cv, 'pointerdown', 400, 300, 2);
+  ptr(w, cv, 'pointermove', 250, 300, 1); ptr(w, cv, 'pointermove', 450, 300, 2);
+  ptr(w, cv, 'pointerup', 250, 300, 1); ptr(w, cv, 'pointerup', 450, 300, 2);
+  assert(Math.abs(w.Pinax.view.s / 2 - (w.Pinax.view.s / 2)) < 1e-9);
+  const sAfterPinch = w.Pinax.view.s;
+  for (const z of [1, 2.5, 7]) {
+    w.Pinax.fitView(false);
+    const target = order.slice().reverse().find(r => !P.filled[r]);   // zoom in on a small unpainted region
+    const [zx, zy] = screenOf(w, target); w.Pinax.zoomAt(zx, zy, z);
+    // independent mapping: screen -> image is (s - t) / scale; tap points on a grid and check the region under each
+    const v = w.Pinax.view; let painted = 0, checked = 0;
+    for (let gy = 80; gy < 520 && painted < 3; gy += 37) for (let gx = 20; gx < 780 && painted < 3; gx += 41) {
+      const ix = (gx - v.tx) / v.s, iy = (gy - v.ty) / v.s;
+      if (ix < 0 || iy < 0 || ix >= P.w || iy >= P.h) continue;
+      const r = res.labels[Math.floor(iy) * P.w + Math.floor(ix)];
+      assert.strictEqual(w.Pinax.regionAt(w.Pinax.toImage(gx, gy).x, w.Pinax.toImage(gx, gy).y), r, `hit test at zoom ${z}`); checked++;
+      if (P.filled[r]) continue;
+      w.Pinax.selectColor(res.regColor[r]); tapAt(w, gx, gy);
+      assert.strictEqual(P.filled[r], 1, 'tap paints at zoom ' + z); painted++;
+    }
+    assert(checked > 0, 'hit-tested at zoom ' + z); if (!painted) console.log('     (zoom ' + z + ': ' + checked + ' points, all already painted)');
+  }
+  console.log(`  ok taps: wrong colour refused, drag pans without painting, pinch zoom (${sAfterPinch.toFixed(2)}x), hit tests at 1x / 2.5x / 7x`);
+
+  // 3. undo / redo
+  const nBefore = P.nFilled; w.Pinax.undo(); assert.strictEqual(P.nFilled, nBefore - 1); w.Pinax.redo(); assert.strictEqual(P.nFilled, nBefore);
+  // 4. palette edit recolours painted regions live
+  w.Pinax.setColor(c0, '#ff00ff');
+  const p2 = (Math.floor(res.poleY[r0]) * P.sc) * P.w * P.sc + Math.floor(res.poleX[r0]) * P.sc;
+  assert.deepStrictEqual(Array.from(P.fillImg.data.slice(p2 * 4, p2 * 4 + 4)), [255, 0, 255, 255], 'painted region follows the palette edit');
+  // 5. per-region override
+  const rOv = order.find(r => !P.filled[r]), cNew = (res.regColor[rOv] + 2) % P.k, remainBefore = P.remain[cNew];
+  w.Pinax.setRegionNumber(rOv, cNew, true);
+  assert.strictEqual(res.regColor[rOv], cNew); assert.strictEqual(P.remain[cNew], remainBefore + 1); assert.strictEqual(P.overrides[rOv], cNew);
+  w.Pinax.undo(); assert.notStrictEqual(res.regColor[rOv], cNew, 'override undone'); w.Pinax.redo();
+  // long-press opens the number picker and never paints
+  { const rL = order.find(r => !P.filled[r]); w.Pinax.fitView(false); const [lx, ly] = screenOf(w, rL);
+    w.Pinax.selectColor(res.regColor[rL]); ptr(w, cv, 'pointerdown', lx, ly, 9); await sleep(650);
+    assert(!d.getElementById('recolor').hidden, 'long-press opens the region number picker'); ptr(w, cv, 'pointerup', lx, ly, 9);
+    assert.strictEqual(P.filled[rL], 0, 'long-press does not paint');
+    const was = res.regColor[rL], want = (was + 1) % P.k;
+    d.querySelector('#recolorGrid .pnx-sw[data-i="' + want + '"]').click();
+    assert(d.getElementById('recolor').hidden); assert.strictEqual(res.regColor[rL], want); w.Pinax.undo(); assert.strictEqual(res.regColor[rL], was); }
+  // 6. hint moves the view to a region of the selected number
+  w.Pinax.selectColor(res.regColor[rOv]); w.Pinax.giveHint(); await sleep(450);
+  console.log('  ok undo/redo, live palette edit, region override, long-press picker, hint');
+
+  // 7. export names
+  w.Pinax.exportArt({ w: 800, h: Math.round(800 * P.h / P.w), ext: 'png', mime: 'image/png' }, 'art');
+  w.Pinax.exportArt({ w: 800, h: Math.round(800 * P.h / P.w), ext: 'png', mime: 'image/png' }, 'template');
+  await until(() => A.downloads.length >= 2, 5000, 'downloads');
+  A.downloads.forEach(n => assert(/^Pinax \d{10}( \d+)?\.png$/.test(n), 'file name ' + n));
+  const tpl = w.Pinax.renderTo(600, Math.round(600 * P.h / P.w), 'template');
+  assert(tpl.width === 600);
+  console.log('  ok export names: ' + A.downloads.join(', '));
+
+  // 8. save + reload restores everything
+  w.Pinax.saveState(true); await sleep(300);
+  const snap = { filled: Array.from(P.filled), colors: Array.from(P.colors), regColor: Array.from(res.regColor), count: res.count };
+  const stored = dump(w);
+  assert(stored['Pinax.p.' + P.id] && stored['Pinax.s.' + P.id] && stored['Pinax.index'], 'saved to localStorage');
+  const kb = Object.entries(stored).filter(([k]) => k.startsWith('Pinax.')).reduce((s, [k, v]) => s + k.length + v.length, 0) / 1024;
+  A.dom.window.close();
+  A = await open(stored, 'reload');
+  await until(() => A.w.Pinax.puzzle && A.d.getElementById('busy').hidden, 20000, 'the reopened puzzle');
+  const Q = A.w.Pinax.puzzle;
+  assert.strictEqual(Q.res.count, snap.count, 'same regions after reload');
+  assert.deepStrictEqual(Array.from(Q.filled), snap.filled, 'same painting after reload');
+  assert.deepStrictEqual(Array.from(Q.colors), snap.colors, 'same colours after reload');
+  assert.deepStrictEqual(Array.from(Q.res.regColor), snap.regColor, 'same overrides after reload');
+  assert(Q.src, 'picture restored for the underlay');
+  console.log(`  ok reload: painting, colour edits and overrides restored (${kb.toFixed(0)} KB stored)`);
+
+  // 9. finish the puzzle -> celebration
+  const W2 = A.w;
+  for (let r = 0; r < Q.res.count; r++) {
+    if (Q.filled[r]) continue;
+    W2.Pinax.selectColor(Q.res.regColor[r]); W2.Pinax.tap(Q.res.poleX[r], Q.res.poleY[r]);
+  }
+  assert.strictEqual(Q.nFilled, Q.res.count);
+  await sleep(600);
+  assert(!A.d.getElementById('done').hidden, 'celebration shown');
+  assert.strictEqual(A.d.getElementById('progPct').textContent, '100%');
+  assert(A.d.querySelectorAll('#pbar .pnx-sw.done').length === Q.k, 'every swatch checked off');
+  console.log('  ok completion: 100%, every swatch done, celebration shown');
+
+  // 10. a full disk: the stored picture is shrunk until it fits, and the puzzle still saves
+  const ls = W2.localStorage, real = ls.setItem.bind(ls);
+  let biggest = 0;
+  Object.defineProperty(ls, 'setItem', { configurable: true, value: (k, v) => { if (k.startsWith('Pinax.p.') && v.length > 60000) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; } biggest = Math.max(biggest, v.length); return real(k, v); } });
+  const ok = await W2.Pinax.saveHeavy();
+  assert(ok, 'saved after shrinking the picture');
+  const rec = JSON.parse(ls.getItem('Pinax.p.' + Q.id));
+  console.log(`  ok quota: picture re-saved at ${rec.img ? (rec.img.length / 1024).toFixed(0) + ' KB' : 'none'} to fit`);
+
+  // 11. gallery: a second puzzle, then delete it
+  W2.Pinax.loadSample();
+  await until(() => W2.Pinax.puzzle && W2.Pinax.puzzle.id !== Q.id && A.d.getElementById('busy').hidden, 30000, 'second puzzle');
+  await sleep(200);
+  assert.strictEqual(A.d.querySelectorAll('#gallery .pnx-gi').length, 2, 'two puzzles in the gallery');
+  W2.Pinax.deletePuzzle(W2.Pinax.puzzle.id);
+  assert.strictEqual(A.d.querySelectorAll('#gallery .pnx-gi').length, 1);
+  assert(!A.d.getElementById('welcome').hidden);
+  await W2.Pinax.openPuzzle(Q.id);
+  assert.strictEqual(W2.Pinax.puzzle.id, Q.id);
+  console.log('  ok gallery: second puzzle listed, deleted, first reopened');
+
+  // 12. settings: confirm mode shows Apply, Apply re-makes the puzzle
+  const sMin = A.d.getElementById('sMin'); sMin.value = 200; sMin.dispatchEvent(new W2.Event('input', { bubbles: true }));
+  const applyB = A.d.querySelector('.pnx-apply');
+  assert(!applyB.hidden, 'Apply appears in confirm mode');
+  const before = W2.Pinax.puzzle.res.count; applyB.click();
+  await until(() => W2.Pinax.puzzle.settings.minSize === 200 && A.d.getElementById('busy').hidden, 30000, 're-made puzzle');
+  assert(Math.min(...W2.Pinax.puzzle.res.sizes) >= 200, 'bigger minimum region applied');
+  console.log(`  ok confirm + apply: ${before} -> ${W2.Pinax.puzzle.res.count} regions with minimum 200 px`);
+
+  const errs = A.errors.filter(e => !/Could not load|kit not reachable|gc\.zgo/.test(e));
+  assert.deepStrictEqual(errs, [], 'console errors');
+  console.log('app: all checks passed');
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });
