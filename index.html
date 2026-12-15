@@ -8,9 +8,9 @@
 <!-- Pinax — MIT License — Copyright (c) 2026 Brad Stefanov (snicker02). Created with help from Claude AI. -->
 <link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
 <script src="https://snicker02.github.io/snicker-kit.js"></script>
-<link rel="stylesheet" href="pinax.css?v=1.1.0">
+<link rel="stylesheet" href="pinax.css?v=1.2.0">
 <meta name="application-name" content="Pinax">
-<script src="snicker-ui.js?v=1.1.0"></script>
+<script src="snicker-ui.js?v=1.2.0"></script>
 <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
 <script data-goatcounter="https://snicker02.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
@@ -55,6 +55,7 @@
         <button type="button" class="pnx-big pnx-alt" id="wSample">Try a sample</button>
       </div>
       <p class="pnx-small">Or drop a picture here. Everything stays on this device.</p>
+      <p class="pnx-small"><button type="button" class="pnx-link" id="wGuide">New here? How to play</button></p>
       <p class="pnx-credit">Created with help from Claude AI</p>
     </div>
   </div>
@@ -89,6 +90,25 @@
   </div>
 
   <div id="drop" class="pnx-drop" hidden><div>Drop the picture to make a puzzle</div></div>
+</div>
+
+<!-- the guide: simple how-to, opened from the Guide button at the top -->
+<div id="guide" class="pnx-pop pnx-guide" hidden role="dialog" aria-modal="true" aria-labelledby="guideT">
+  <div class="pnx-card pnx-guidecard">
+    <div class="pnx-pophead"><b id="guideT">How to play</b><button type="button" class="pnx-x" id="guideX" aria-label="Close">✕</button></div>
+    <ol class="pnx-steps">
+      <li><span class="pnx-stepn">1</span><div><b>Get a picture</b><p>Press <i>Choose a picture</i>, take a photo, drop one on the page, or try the sample. Pinax turns it into numbered shapes.</p></div></li>
+      <li><span class="pnx-stepn">2</span><div><b>Pick a colour</b><p>Tap a colour in the bar under the picture. Each colour has a number, and a small count of how many shapes are left.</p></div></li>
+      <li><span class="pnx-stepn">3</span><div><b>Paint</b><p>Tap every shape with that number. A wrong number just wiggles, no penalty. A tick appears when a colour is finished.</p></div></li>
+      <li><span class="pnx-stepn">4</span><div><b>Move around</b><p>Drag to move. Pinch, use the mouse wheel, or the zoom buttons to get closer to small shapes.</p></div></li>
+      <li><span class="pnx-stepn">5</span><div><b>Stuck?</b><p>The hint button shows a shape you still need. Highlight lights up every shape of the chosen number.</p></div></li>
+      <li><span class="pnx-stepn">6</span><div><b>Make it yours</b><p><i>Palette</i>: change any colour. <i>Paint</i>: pick a style like watercolour or oil. Hold a shape (or right-click) to give it a different number.</p></div></li>
+      <li><span class="pnx-stepn">7</span><div><b>Save and share</b><p>Your progress saves by itself, and <i>Puzzles</i> lists everything you've started. <i>Export</i> saves your painting, or a blank template to print and colour by hand.</p></div></li>
+    </ol>
+    <h4 class="pnx-gh">The buttons on the picture</h4>
+    <div class="pnx-legend" id="guideLegend"></div>
+    <div class="pnx-wbtns"><button type="button" class="pnx-big" id="guideGo">Got it</button></div>
+  </div>
 </div>
 
 <!-- settings: plain controls; snicker-kit turns them into palettes (desktop) and tabs (phone) -->
@@ -168,7 +188,7 @@
   </div>
   <div id="gallery" class="pnx-gallery" data-sk="keep"></div>
   <p class="pnx-note" id="storeInfo"></p>
-  <p class="pnx-credit">Pinax v1.1.0 · MIT · © 2026 Brad Stefanov (snicker02)<br>Created with help from Claude AI</p>
+  <p class="pnx-credit">Pinax v1.2.0 · MIT · © 2026 Brad Stefanov (snicker02)<br>Created with help from Claude AI</p>
 </section>
 
 </div>
@@ -176,8 +196,8 @@
 <input type="file" id="fPick" accept="image/*" hidden>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
 
-<script src="pbn-core.js?v=1.1.0"></script>
-<script src="pbn-styles.js?v=1.1.0"></script>
-<script src="app.js?v=1.1.0"></script>
+<script src="pbn-core.js?v=1.2.0"></script>
+<script src="pbn-styles.js?v=1.2.0"></script>
+<script src="app.js?v=1.2.0"></script>
 </body>
 </html>

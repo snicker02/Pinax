@@ -4,9 +4,11 @@
 
 Unlike most paint-by-numbers apps, **you choose every colour**: change any palette colour and every region with that number follows, give a single region a different number, lock the palette, or start from a preset palette.
 
-Version 1.1.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
+Version 1.2.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
 
 ## Using it
+
+New to it? Press **Guide** at the top (or G) for a short how-to and what each button on the picture does.
 
 1. **Open a picture**: *Choose picture*, *Camera* (phones), drag and drop onto the view, or *Sample*.
 2. **Paint**: pick a colour in the bar under the picture and tap a region with that number. The wrong number gives a short shake, with no penalty.
@@ -22,7 +24,7 @@ Version 1.1.0 · runs in the browser, on phones and computers · no installs, no
 
 *Confirm changes before applying* (Picture) is on by default. With it on, settings that re-make the puzzle wait for **Apply** (or Enter). Re-making a puzzle clears its painting, and Pinax asks first.
 
-Keys: ← → colour · H highlight · I hint · N numbers · O original · P preview · + − zoom · 0 fit · S swipe to fill · Ctrl/⌘Z undo · E export · ? help.
+Keys: ← → colour · H highlight · I hint · N numbers · O original · P preview · + − zoom · 0 fit · S swipe to fill · G guide · Ctrl/⌘Z undo · E export · ? help.
 
 ## How it works
 
@@ -73,6 +75,7 @@ node test/app.test.js /path/to/snicker02.github.io
 
 ## Changelog
 
+- **1.2.0**: a **Guide** button at the top (also on the welcome screen, and the G key) with simple how-to-play steps and a legend of the picture's buttons.
 - **1.1.0**: paint styles (watercolour, oil paint, coloured pencil, marker, pointillism, stained glass) with a strength slider and a side-by-side chooser, kept per puzzle and used in exports. Zoom in/out buttons (and + − keys). Swipe to fill: drag across regions to paint them, undone in one step.
 - **1.0.1**: the colour bar under the picture scrolls with a mouse: the wheel scrolls it sideways, you can drag it, and ‹ › buttons appear at an end with more colours past it (the edges fade too).
 - **1.0.0**: first version.
