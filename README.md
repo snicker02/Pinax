@@ -4,7 +4,7 @@
 
 Unlike most paint-by-numbers apps, **you choose every colour**: change any palette colour and every region with that number follows, give a single region a different number, lock the palette, or start from a preset palette.
 
-Version 1.0.1 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
+Version 1.1.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
 
 ## Using it
 
@@ -12,15 +12,17 @@ Version 1.0.1 · runs in the browser, on phones and computers · no installs, no
 2. **Paint**: pick a colour in the bar under the picture and tap a region with that number. The wrong number gives a short shake, with no penalty.
    - Drag to move, pinch or mouse wheel to zoom. A drag never paints.
    - **Hold** (or right-click) a region to give it another number.
-   - Tools on the view: fit, highlight every region of this number, hint, undo/redo, numbers on/off, the original picture faintly underneath, finished-colour preview, full view.
+   - **Swipe to fill** (tool on the view, or Paint): drag across the picture to paint every region of the selected number you pass over. One undo takes back the whole swipe. Two fingers (or Shift+drag with a mouse) still move and zoom.
+   - Tools on the view: zoom out/in, fit, swipe to fill, highlight every region of this number, hint, undo/redo, numbers on/off, the original picture faintly underneath, finished-colour preview, full view.
 3. **Colours** (Palette): tap a colour to change it, live. *Colours come from* the picture, a **locked** palette (keeps your colours when you re-make the puzzle) or a preset (Classic paints, Pastels, Earth tones, Vivid, Portrait, Greys). *Re-generate palette* tries a fresh mix from the picture.
-4. **Regions**: smallest region size, merge thin slivers, outline darkness, number size.
-5. **Puzzles**: progress saves automatically. Open or delete saved puzzles here.
-6. **Export** (top bar): the artwork as PNG/JPG/WebP at any size, a **printable template** (outlines, numbers and a colour key), or the finished colours. Files are named `Pinax YYMMDDHHmm.png`.
+4. **Paint style** (Paint): how painted regions look: Flat, Watercolour, Oil paint, Coloured pencil, Marker, Pointillism or Stained glass, with a texture-strength slider. *See all styles* shows them side by side on your picture. Each puzzle keeps its own style, and saved images use it.
+5. **Regions**: smallest region size, merge thin slivers, outline darkness, number size.
+6. **Puzzles**: progress saves automatically. Open or delete saved puzzles here.
+7. **Export** (top bar): the artwork as PNG/JPG/WebP at any size, a **printable template** (outlines, numbers and a colour key), or the finished colours. Files are named `Pinax YYMMDDHHmm.png`.
 
 *Confirm changes before applying* (Picture) is on by default. With it on, settings that re-make the puzzle wait for **Apply** (or Enter). Re-making a puzzle clears its painting, and Pinax asks first.
 
-Keys: ← → colour · H highlight · I hint · N numbers · O original · P preview · 0 fit · Ctrl/⌘Z undo · E export · ? help.
+Keys: ← → colour · H highlight · I hint · N numbers · O original · P preview · + − zoom · 0 fit · S swipe to fill · Ctrl/⌘Z undo · E export · ? help.
 
 ## How it works
 
@@ -33,6 +35,8 @@ Keys: ← → colour · H highlight · I hint · N numbers · O original · P pr
 5. Each number sits at the region's pole of inaccessibility: the deepest point from an exact Euclidean distance transform, centred among near-ties. Its size fits that inscribed circle. Numbers too small to read at the current zoom are hidden, and they appear as you zoom in. Every region has one and is always tappable.
 6. Outlines render at 2× (Scale2x rounds diagonal stair-steps) and are drawn down for anti-aliasing. Close up, they switch to thin vector edges.
 
+`pbn-styles.js` makes the paint styles. Each style is two small per-pixel textures (shade and lighten) computed once from the label map, seeded, so a puzzle looks the same every time it opens: watercolour pools pigment at region edges with a paper grain, oil follows brush strokes along a flowing direction field, pencil lays hatching over paper, marker draws overlapping streaks, pointillism stipples dots, stained glass gives each pane a lit-from-behind gradient with a leaded edge. Painting runs every pixel through the style, so changing a colour or the strength is live.
+
 Painting uses a label map and palette lookup. A tap rewrites only that region's box of the fill layer.
 
 Storage: the palette-index map is run-length encoded and deflated. The working picture is saved as JPEG for the underlay and for re-making the puzzle. If storage is full, the picture is saved smaller, and then left out, so the puzzle itself still saves.
@@ -44,6 +48,7 @@ Storage: the palette-index map is run-length encoded and deflated. The working p
 | `index.html` | page and settings markup |
 | `app.js` | UI: view, painting, palette editor, saving, export |
 | `pbn-core.js` | the pipeline (also runs in Node) |
+| `pbn-styles.js` | paint styles (also runs in Node) |
 | `pinax.css` | styles |
 | `snicker-ui.js` | shared themes + export file names (copy of the site-root file) |
 | `test/` | `core.test.js` (pipeline) and `app.test.js` (whole app in jsdom + node-canvas) |
@@ -68,6 +73,7 @@ node test/app.test.js /path/to/snicker02.github.io
 
 ## Changelog
 
+- **1.1.0**: paint styles (watercolour, oil paint, coloured pencil, marker, pointillism, stained glass) with a strength slider and a side-by-side chooser, kept per puzzle and used in exports. Zoom in/out buttons (and + − keys). Swipe to fill: drag across regions to paint them, undone in one step.
 - **1.0.1**: the colour bar under the picture scrolls with a mouse: the wheel scrolls it sideways, you can drag it, and ‹ › buttons appear at an end with more colours past it (the edges fade too).
 - **1.0.0**: first version.
 

@@ -142,6 +142,52 @@ function dump(w) { const o = {}; for (let i = 0; i < w.localStorage.length; i++)
   w.Pinax.selectColor(res.regColor[rOv]); w.Pinax.giveHint(); await sleep(450);
   console.log('  ok undo/redo, live palette edit, region override, long-press picker, hint');
 
+  // 6b. zoom buttons zoom around the view centre
+  w.Pinax.fitView(false); const s0 = w.Pinax.view.s;
+  d.getElementById('tZoomIn').click(); await until(() => Math.abs(w.Pinax.view.s / s0 - 1.6) < 0.002, 3000, 'zoom in x1.6');
+  d.getElementById('tZoomOut').click(); await until(() => Math.abs(w.Pinax.view.s / s0 - 1) < 0.002, 3000, 'zoom out back');
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: '+', bubbles: true })); await until(() => w.Pinax.view.s > s0 * 1.59, 3000, '+ key zooms in');
+  w.Pinax.fitView(false);
+  const snapFilled = new Set(); for (let r = 0; r < res.count; r++) if (P.filled[r]) snapFilled.add(r);
+  // 6c. swipe to fill: one drag paints every region of the selected number it crosses; one undo takes it back
+  { const byCol = {}; for (let r = 0; r < res.count; r++) if (!P.filled[r]) (byCol[res.regColor[r]] = byCol[res.regColor[r]] || []).push(r);
+    const col = +Object.keys(byCol).sort((a, b) => byCol[b].length - byCol[a].length)[0], targets = byCol[col].slice(0, 4);
+    w.Pinax.selectColor(col); d.getElementById('tSwipe').click();
+    assert(d.getElementById('tSwipe').classList.contains('on') && d.getElementById('cSwipe').checked, 'swipe tool on');
+    const n0 = P.nFilled, pts = targets.map(r => screenOf(w, r));
+    ptr(w, cv, 'pointerdown', pts[0][0], pts[0][1], 21);
+    for (let i = 1; i < pts.length; i++) for (let j = 1; j <= 8; j++) ptr(w, cv, 'pointermove', pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * j / 8, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * j / 8, 21);
+    ptr(w, cv, 'pointerup', pts[pts.length - 1][0], pts[pts.length - 1][1], 21);
+    targets.forEach(r => assert.strictEqual(P.filled[r], 1, 'swiped region ' + r + ' painted'));
+    for (let r = 0; r < res.count; r++) if (P.filled[r] && res.regColor[r] !== col && !snapFilled.has(r)) assert.fail('swipe painted a wrong-number region');
+    const got = P.nFilled - n0; w.Pinax.undo(); assert.strictEqual(P.nFilled, n0, 'one undo for the whole swipe'); w.Pinax.redo(); assert.strictEqual(P.nFilled, n0 + got);
+    // two fingers still pan in swipe mode
+    const tx0 = w.Pinax.view.tx;
+    ptr(w, cv, 'pointerdown', 100, 100, 31); ptr(w, cv, 'pointerdown', 200, 100, 32);
+    for (let j = 1; j <= 5; j++) { ptr(w, cv, 'pointermove', 100 + j * 10, 100, 31); ptr(w, cv, 'pointermove', 200 + j * 10, 100, 32); }
+    ptr(w, cv, 'pointerup', 150, 100, 31); ptr(w, cv, 'pointerup', 250, 100, 32);
+    assert.strictEqual(P.nFilled, n0 + got, 'two-finger drag does not paint');
+    d.getElementById('tSwipe').click(); assert(!d.getElementById('cSwipe').checked, 'swipe tool off');
+    console.log(`  ok zoom buttons (x1.6), + key, swipe fill: ${got} regions in one drag, one undo, two fingers pan`); }
+  // 6d. paint style: textures the painted pixels, live strength, flat at strength 0
+  { const flatPx = Uint8ClampedArray.from(P.fillImg.data), sel = d.getElementById('sStyle');
+    assert(sel.options.length >= 7, 'style choices listed');
+    sel.value = 'oil'; sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+    await until(() => P.styleId === 'oil' && d.getElementById('busy').hidden, 10000, 'oil style');
+    let diff = 0; for (let i = 0; i < flatPx.length; i += 4) if (flatPx[i + 3] && (flatPx[i] !== P.fillImg.data[i] || flatPx[i + 1] !== P.fillImg.data[i + 1])) diff++;
+    assert(diff > 1000, 'oil changes painted pixels (' + diff + ')');
+    for (let i = 3; i < flatPx.length; i += 4) if (flatPx[i] !== P.fillImg.data[i]) assert.fail('style changed which pixels are painted');
+    const k = d.getElementById('sStyleK'); k.value = 0; k.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(80);
+    assert.deepStrictEqual(Array.from(P.fillImg.data.slice(0, 40000)), Array.from(flatPx.slice(0, 40000)), 'strength 0 is flat');
+    k.value = 1.2; k.dispatchEvent(new w.Event('input', { bubbles: true })); await sleep(80);
+    d.getElementById('bStyleAll').click(); await until(() => d.querySelectorAll('#stylesGrid .pnx-stylecard').length === sel.options.length && d.querySelectorAll('#stylesGrid canvas').length === sel.options.length, 40000, 'style sheet');
+    await sleep(200); d.querySelector('#stylesGrid .pnx-stylecard[data-id="watercolour"]').click();
+    await until(() => P.styleId === 'watercolour' && d.getElementById('busy').hidden, 10000, 'watercolour from the sheet');
+    assert(d.getElementById('styles').hidden);
+    sel.value = 'oil'; sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+    await until(() => P.styleId === 'oil' && d.getElementById('busy').hidden, 10000, 'oil again');
+    console.log(`  ok paint style: oil textures ${diff} px, strength 0 is flat, chooser sheet picks a style`); }
+
   // 7. export names
   w.Pinax.exportArt({ w: 800, h: Math.round(800 * P.h / P.w), ext: 'png', mime: 'image/png' }, 'art');
   w.Pinax.exportArt({ w: 800, h: Math.round(800 * P.h / P.w), ext: 'png', mime: 'image/png' }, 'template');
@@ -153,7 +199,7 @@ function dump(w) { const o = {}; for (let i = 0; i < w.localStorage.length; i++)
 
   // 8. save + reload restores everything
   w.Pinax.saveState(true); await sleep(300);
-  const snap = { filled: Array.from(P.filled), colors: Array.from(P.colors), regColor: Array.from(res.regColor), count: res.count };
+  const snap = { filled: Array.from(P.filled), colors: Array.from(P.colors), regColor: Array.from(res.regColor), count: res.count, fill: Array.from(P.fillImg.data.slice(0, 200000)) };
   const stored = dump(w);
   assert(stored['Pinax.p.' + P.id] && stored['Pinax.s.' + P.id] && stored['Pinax.index'], 'saved to localStorage');
   const kb = Object.entries(stored).filter(([k]) => k.startsWith('Pinax.')).reduce((s, [k, v]) => s + k.length + v.length, 0) / 1024;
@@ -166,6 +212,8 @@ function dump(w) { const o = {}; for (let i = 0; i < w.localStorage.length; i++)
   assert.deepStrictEqual(Array.from(Q.colors), snap.colors, 'same colours after reload');
   assert.deepStrictEqual(Array.from(Q.res.regColor), snap.regColor, 'same overrides after reload');
   assert(Q.src, 'picture restored for the underlay');
+  assert.strictEqual(Q.styleId, 'oil', 'paint style restored'); assert.strictEqual(Q.styleK, 1.2, 'style strength restored');
+  assert.deepStrictEqual(Array.from(Q.fillImg.data.slice(0, 200000)), snap.fill, 'painted pixels identical after reload');
   console.log(`  ok reload: painting, colour edits and overrides restored (${kb.toFixed(0)} KB stored)`);
 
   // 9. finish the puzzle -> celebration

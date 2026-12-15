@@ -248,11 +248,14 @@
     for (q = 0; q < n; q++) { while (z[k + 1] < q) k++; var dq = q - v[k]; d[q] = dq * dq + f[v[k]]; }
   }
   // squared distance from every pixel to the nearest edge pixel (a pixel that touches another region or the frame)
-  function distanceToEdges(labels, w, h) {
+  // (noFrame: the picture's own border doesn't count as an edge; used by the paint styles)
+  function distanceToEdges(labels, w, h, noFrame) {
     var n = w * h, INF = 1e20, g = new Float64Array(n);
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
       var p = y * w + x, l = labels[p];
-      var edge = x === 0 || y === 0 || x === w - 1 || y === h - 1 || labels[p - 1] !== l || labels[p + 1] !== l || labels[p - w] !== l || labels[p + w] !== l;
+      var edge = noFrame
+        ? (x > 0 && labels[p - 1] !== l) || (x < w - 1 && labels[p + 1] !== l) || (y > 0 && labels[p - w] !== l) || (y < h - 1 && labels[p + w] !== l)
+        : x === 0 || y === 0 || x === w - 1 || y === h - 1 || labels[p - 1] !== l || labels[p + 1] !== l || labels[p - w] !== l || labels[p + w] !== l;
       g[p] = edge ? 0 : INF;
     }
     var m = Math.max(w, h), f = new Float64Array(m), d = new Float64Array(m), v = new Int32Array(m), z = new Float64Array(m + 1);
@@ -426,7 +429,7 @@
     return idx;
   }
 
-  var PBN = { version: '1.0.1', run: run, build: build, fonts: fonts, components: components, cleanup: cleanup, kmeans: kmeans,
+  var PBN = { version: '1.1.0', run: run, build: build, fonts: fonts, components: components, cleanup: cleanup, kmeans: kmeans,
     nearest: nearest, bilateral: bilateral, toLab: toLab, modeFilter: modeFilter, renumber: renumber, distanceToEdges: distanceToEdges,
     labelFont: labelFont, scale2x: scale2x, edgeMask: edgeMask, encodeIdx: encodeIdx, decodeIdx: decodeIdx,
     rgb2lab: rgb2lab, lab2rgb: lab2rgb, hex2rgb: hex2rgb, rgb2hex: rgb2hex, hex2lab: hex2lab, lab2hex: lab2hex, mulberry32: mulberry32 };

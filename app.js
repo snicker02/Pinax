@@ -5,8 +5,8 @@
  */
 (function () {
   'use strict';
-  var APP = 'Pinax', VERSION = '1.0.1', NS = 'Pinax.';
-  var PBN = window.PBN;
+  var APP = 'Pinax', VERSION = '1.1.0', NS = 'Pinax.';
+  var PBN = window.PBN, STY = window.PBNStyles;
 
   var PRESETS = {
     classic: ['#ffffff', '#000000', '#7f7f7f', '#c8c8c8', '#e2231a', '#9e1b1b', '#f7931e', '#ffd200', '#fff3a6', '#8cc63f', '#1e8a3c', '#0b5c2c', '#29abe2', '#0b4f9c', '#1b1464', '#8e44ad', '#f49ac1', '#d4145a', '#8b5a2b', '#5a3a1a', '#d9b38c', '#f4d9c6', '#7fd3c6', '#2f6f73'],
@@ -18,7 +18,7 @@
   };
   var SMOOTH_NAMES = ['Off', 'Light', 'Medium', 'Strong'];
   var DEF = { size: 900, smooth: 1, colors: 16, palMode: 'image', minSize: 60, thin: true };
-  var DEFV = { line: 0.7, lab: 1, labMin: 7, num: true, under: false, underA: 0.3, prev: false, hi: false, anim: true, confirm: true, full: false };
+  var DEFV = { line: 0.7, lab: 1, labMin: 7, num: true, under: false, underA: 0.3, prev: false, hi: false, anim: true, confirm: true, full: false, style: 'flat', styleK: 1, swipe: false };
 
   /* ---------------- small helpers ---------------- */
   function $(id) { return document.getElementById(id); }
@@ -70,6 +70,7 @@
           sections: [
             { id: 'picture', title: 'Picture', icon: 'camera', el: $('secImage') },
             { id: 'palette', title: 'Palette', icon: 'color', el: $('secPalette') },
+            { id: 'paint', title: 'Paint', icon: 'brush', el: $('secPaint') },
             { id: 'regions', title: 'Regions', icon: 'shape', el: $('secRegions') },
             { id: 'view', title: 'View', icon: 'lens', el: $('secView') },
             { id: 'puzzles', title: 'Puzzles', icon: 'layers', el: $('secPuzzles') }
@@ -85,7 +86,7 @@
                     { label: 'Finished colours', run: function (o) { exportArt(o, 'preview'); } }]
           },
           keys: [['Tap / click', 'Paint the region with the selected colour'], ['Hold / right-click', 'Give a region another number'],
-            ['← →', 'Previous / next colour'], ['H · I', 'Highlight this number · Hint'], ['N · O · P', 'Numbers · Original underneath · Finished preview'], ['0', 'Fit the picture'], ['Enter', 'Apply changed settings']]
+            ['← →', 'Previous / next colour'], ['H · I', 'Highlight this number · Hint'], ['N · O · P', 'Numbers · Original underneath · Finished preview'], ['+ · − · 0', 'Zoom in · Zoom out · Fit the picture'], ['S', 'Swipe to fill on / off'], ['Enter', 'Apply changed settings']]
         });
         kit.addTop(applyBtn);
         $('panels').hidden = true;
@@ -123,6 +124,17 @@
     $('sLabV').textContent = Math.round($('sLab').value * 100) + '%';
     $('sLabMinV').textContent = $('sLabMin').value + ' px';
     $('sUnderV').textContent = Math.round($('sUnder').value * 100) + '%';
+    $('sStyleKV').textContent = Math.round($('sStyleK').value * 100) + '%';
+    kitSync();
+  }
+  // snicker-kit redraws its own copy of a control on an input event inside the section; set from code, nothing fires, so nudge it
+  var kitSyncT = 0;
+  function kitSync() {
+    if (!kit || kitSyncT) return;
+    kitSyncT = setTimeout(function () {
+      kitSyncT = 0;
+      ['sSize', 'sPalMode', 'sStyle', 'sLine', 'cNum'].forEach(function (id) { var el = $(id); if (el && el.parentNode) el.parentNode.dispatchEvent(new Event('input', { bubbles: true })); });
+    }, 0);
   }
   function settingsToControls(s) {
     $('sSize').value = s.size; $('sSmooth').value = s.smooth; $('sColors').value = s.colors; $('sMin').value = s.minSize;
@@ -136,13 +148,14 @@
   }
   function viewToControls() {
     $('sLine').value = V.line; $('sLab').value = V.lab; $('sLabMin').value = V.labMin; $('sUnder').value = V.underA;
+    $('sStyleK').value = V.styleK; $('sStyle').value = V.style; $('cSwipe').checked = V.swipe;
     $('cNum').checked = V.num; $('cUnder').checked = V.under; $('cPrev').checked = V.prev; $('cHi').checked = V.hi; $('cAnim').checked = V.anim; $('cConfirm').checked = V.confirm;
     readouts(); syncTools();
   }
   function saveView() { lsTry('view', V); }
   function setView(k, v) {
     V[k] = v; saveView();
-    var map = { num: 'cNum', under: 'cUnder', prev: 'cPrev', hi: 'cHi' };
+    var map = { num: 'cNum', under: 'cUnder', prev: 'cPrev', hi: 'cHi', swipe: 'cSwipe' };
     if (map[k]) $(map[k]).checked = v;
     if (k === 'hi') buildHighlight();
     if (k === 'prev' && v) ensurePreview();
@@ -150,6 +163,7 @@
   }
   function syncTools() {
     $('tNum').classList.toggle('on', V.num); $('tUnder').classList.toggle('on', V.under); $('tPrev').classList.toggle('on', V.prev); $('tHi').classList.toggle('on', V.hi);
+    $('tSwipe').classList.toggle('on', V.swipe);
     $('tFull').classList.toggle('on', document.body.classList.contains('pnx-full') || document.body.classList.contains('sk-clean'));
     $('tUndo').disabled = !H.undo.length; $('tRedo').disabled = !H.redo.length;
     $('tUnder').disabled = !(P && P.src);
@@ -170,9 +184,19 @@
     });
     function live(id, key, num) { $(id).addEventListener('input', function () { V[key] = num ? +$(id).value : $(id).checked; readouts(); saveView(); if (key === 'lab' && P) { PBN.fonts(P.res, P.maxFont); } requestDraw(); }); }
     live('sLine', 'line', true); live('sLab', 'lab', true); live('sLabMin', 'labMin', true); live('sUnder', 'underA', true);
-    [['cNum', 'num'], ['cUnder', 'under'], ['cPrev', 'prev'], ['cHi', 'hi'], ['cAnim', 'anim']].forEach(function (a) {
+    [['cNum', 'num'], ['cUnder', 'under'], ['cPrev', 'prev'], ['cHi', 'hi'], ['cAnim', 'anim'], ['cSwipe', 'swipe']].forEach(function (a) {
       $(a[0]).addEventListener('change', function () { setView(a[1], $(a[0]).checked); });
     });
+    // paint style: changes only how painted regions look, so it applies right away
+    STY.list.forEach(function (o) { var op = document.createElement('option'); op.value = o.id; op.textContent = o.label; $('sStyle').appendChild(op); });
+    $('sStyle').value = V.style;
+    $('sStyle').addEventListener('change', function () { setStyle($('sStyle').value); });
+    var kT = 0;
+    $('sStyleK').addEventListener('input', function () {
+      V.styleK = +$('sStyleK').value; readouts(); saveView();
+      if (P) { P.styleK = V.styleK; if (!kT) kT = requestAnimationFrame(function () { kT = 0; repaintFill(); P.prevDirty = true; if (V.prev) ensurePreview(); requestDraw(); saveStateSoon(); }); }
+    });
+    $('bStyleAll').onclick = function () { if (P) showStyleSheet(); else toast('Load a picture first'); };
     $('cConfirm').addEventListener('change', function () {
       V.confirm = $('cConfirm').checked; saveView();
       if (!V.confirm && pending) applySettings(); else applyBtn.hidden = !pending;
@@ -195,6 +219,9 @@
     $('bExpTpl').onclick = function () { if (P) exportArt({ w: P.w * 2, h: P.h * 2, ext: 'png', mime: 'image/png' }, 'template'); else toast('Load a picture first'); };
     // tools on the view
     $('tFit').onclick = function () { fitView(true); };
+    $('tZoomIn').onclick = function () { zoomStep(1.6); };
+    $('tZoomOut').onclick = function () { zoomStep(1 / 1.6); };
+    $('tSwipe').onclick = function () { setView('swipe', !V.swipe); toast(V.swipe ? 'Swipe to fill: drag across regions to paint them · two fingers move' : 'Swipe to fill off: dragging moves the picture'); };
     $('tHi').onclick = function () { setView('hi', !V.hi); };
     $('tHint').onclick = giveHint;
     $('tUndo').onclick = undo; $('tRedo').onclick = redo;
@@ -203,6 +230,9 @@
     $('tPrev').onclick = function () { setView('prev', !V.prev); };
     $('tFull').onclick = toggleFull;
     $('recolorX').onclick = closeRecolor;
+    $('stylesX').onclick = function () { $('styles').hidden = true; };
+    $('styles').addEventListener('pointerdown', function (e) { if (e.target === $('styles')) $('styles').hidden = true; });
+    $('stylesGrid').addEventListener('click', function (e) { var b = e.target.closest('.pnx-stylecard'); if (!b) return; $('styles').hidden = true; $('sStyle').value = b.dataset.id; setStyle(b.dataset.id); });
     $('recolor').addEventListener('pointerdown', function (e) { if (e.target === $('recolor')) closeRecolor(); });
     $('recolorReset').onclick = function () { var r = $('recolor')._r; if (r != null) setRegionNumber(r, P.origColor[r], true); closeRecolor(); };
     $('dSave').onclick = function () { exportArt({ w: P.w * 2, h: P.h * 2, ext: 'png', mime: 'image/png' }, 'art'); };
@@ -216,7 +246,7 @@
         if (!kit && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
         return;
       }
-      if (e.key === 'Escape') { if (!$('recolor').hidden) closeRecolor(); else if (!$('done').hidden) $('done').hidden = true; return; }
+      if (e.key === 'Escape') { if (!$('styles').hidden) $('styles').hidden = true; else if (!$('recolor').hidden) closeRecolor(); else if (!$('done').hidden) $('done').hidden = true; return; }
       if (!P) return;
       var k = e.key.toLowerCase();
       if (k === 'n') setView('num', !V.num);
@@ -225,6 +255,9 @@
       else if (k === 'h') setView('hi', !V.hi);
       else if (k === 'i') giveHint();
       else if (k === '0') fitView(true);
+      else if (e.key === '+' || e.key === '=') zoomStep(1.6);
+      else if (e.key === '-' || e.key === '_') zoomStep(1 / 1.6);
+      else if (k === 's') setView('swipe', !V.swipe);
       else if (e.key === 'ArrowRight' || e.key === ']') selectColor((P.sel + 1) % P.k);
       else if (e.key === 'ArrowLeft' || e.key === '[') selectColor((P.sel + P.k - 1) % P.k);
       else return;
@@ -345,6 +378,9 @@
     P.sel = o.sel != null && o.sel < P.k ? o.sel : firstOpenColor(0);
     P.wasDone = P.nFilled === res.count;
     H = { undo: [], redo: [] }; anims = []; flash = null; hint = null;
+    P.styleId = (o.style && STY.list.some(function (x) { return x.id === o.style; })) ? o.style : V.style;
+    P.styleK = o.styleK != null ? o.styleK : V.styleK;
+    P.style = null;
     buildLayers();
     settingsToControls(P.settings);
     $('welcome').hidden = true; $('done').hidden = true; $('topbar').hidden = false;
@@ -370,6 +406,8 @@
     P.fillCv = makeCanvas(W, Hh); P.fillCtx = P.fillCv.getContext('2d'); P.fillImg = P.fillCtx.createImageData(W, Hh);
     P.prevCv = null; P.prevDirty = true;
     P.hlCv = makeCanvas(w, h);
+    P.style = STY.make(P.styleId, P.L2, W, Hh, P.sc, P.seed || 1);
+    $('sStyle').value = P.styleId; $('sStyleK').value = P.styleK; readouts();
     repaintFill(); buildHighlight();
   }
   // the same outlines as vector edges, in tiles, so close-up views draw thin crisp lines instead of magnified pixels
@@ -413,11 +451,54 @@
     ctx.lineWidth = 1.4 / s; ctx.lineCap = 'square'; ctx.strokeStyle = 'rgba(28,28,34,' + (V.prev ? V.line * 0.3 : V.line) + ')';
     ctx.stroke();
   }
+  // one painted pixel: the colour through the paint style (p is the pixel's index in the paint layer)
+  var tmp3 = [0, 0, 0];
+  function ink(d, o, p, c, F, k) {
+    if (F === undefined) { F = P.style; k = P.styleK; }
+    if (F && k > 0) { STY.shade(c, F.m[p], F.w[p], k, F.lumPaper, tmp3); d[o] = tmp3[0]; d[o + 1] = tmp3[1]; d[o + 2] = tmp3[2]; }
+    else { d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; }
+    d[o + 3] = 255;
+  }
+  function setStyle(id) {
+    V.style = id; saveView();
+    if ($('sStyle').value !== id) { $('sStyle').value = id; readouts(); }
+    if (!P || P.styleId === id) return;
+    finishAnims();
+    showBusy('Mixing the paint'); $('busyS').textContent = (STY.list.filter(function (x) { return x.id === id; })[0] || {}).label || '';
+    frame().then(function () {
+      P.styleId = id; P.style = STY.make(id, P.L2, P.w * P.sc, P.h * P.sc, P.sc, P.seed || 1);
+      repaintFill(); P.prevDirty = true; if (V.prev) ensurePreview();
+      hideBusy(); requestDraw(); saveState(true);
+    });
+  }
+  // every style side by side on the finished picture, to choose from
+  function showStyleSheet() {
+    var pop = $('styles'), grid = $('stylesGrid'); grid.innerHTML = ''; pop.hidden = false;
+    var keep = { id: P.styleId, st: P.style }, tw = 240, th = Math.max(1, Math.round(tw * P.h / P.w)), list = STY.list.slice();
+    (function next() {
+      if (!list.length || pop.hidden) return;
+      var so = list.shift(), b = document.createElement('button'); b.type = 'button'; b.className = 'pnx-stylecard' + (so.id === keep.id ? ' sel' : ''); b.dataset.id = so.id;
+      var c = makeCanvas(tw, th); b.appendChild(c); var lab = document.createElement('span'); lab.textContent = so.label; b.appendChild(lab); grid.appendChild(b);
+      setTimeout(function () {
+        var F = so.id === keep.id ? keep.st : STY.make(so.id, P.L2, P.w * P.sc, P.h * P.sc, P.sc, P.seed || 1), k = Math.max(P.styleK, 0.6);
+        // a close crop from the middle, every region painted, shows the texture at painting size
+        var g = c.getContext('2d'), im = g.createImageData(tw, th), d = im.data, L = P.L2, Wl = P.w * P.sc, rc = P.res.regColor;
+        var cw = Math.min(P.w, Math.max(120, P.w / 3)), ch = cw * P.h / P.w, cx = (P.w - cw) / 2, cy = (P.h - ch) / 2;
+        for (var y = 0, o = 0; y < th; y++) {
+          var ly = Math.min(P.h * P.sc - 1, Math.floor((cy + (y + 0.5) * ch / th) * P.sc));
+          for (var x = 0; x < tw; x++, o += 4) { var p = ly * Wl + Math.min(Wl - 1, Math.floor((cx + (x + 0.5) * cw / tw) * P.sc)); ink(d, o, p, P.rgb[rc[L[p]]], F, k); }
+        }
+        g.putImageData(im, 0, 0); g.imageSmoothingEnabled = true;
+        g.globalAlpha = 0.5; g.drawImage(P.lineCv, cx * P.sc, cy * P.sc, cw * P.sc, ch * P.sc, 0, 0, tw, th); g.globalAlpha = 1;
+        next();
+      }, 16);
+    })();
+  }
   function repaintFill() {
     var L = P.L2, d = P.fillImg.data, rc = P.res.regColor, f = P.filled, rgb = P.rgb;
     for (var p = 0, o = 0; p < L.length; p++, o += 4) {
       var r = L[p];
-      if (f[r]) { var c = rgb[rc[r]]; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; } else d[o + 3] = 0;
+      if (f[r]) ink(d, o, p, rgb[rc[r]]); else d[o + 3] = 0;
     }
     P.fillCtx.putImageData(P.fillImg, 0, 0);
   }
@@ -433,16 +514,18 @@
     for (var y = bx.y0; y <= bx.y1; y++) for (var x = bx.x0, p = y * bx.W + bx.x0; x <= bx.x1; x++, p++) {
       if (L[p] !== r) continue;
       var o = p * 4;
-      if (on) { d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; } else d[o + 3] = 0;
+      if (on) ink(d, o, p, c); else d[o + 3] = 0;
     }
     P.fillCtx.putImageData(P.fillImg, 0, 0, bx.x0, bx.y0, bx.x1 - bx.x0 + 1, bx.y1 - bx.y0 + 1);
   }
   // a small canvas of one region in one colour (fill animation, wrong-tap flash)
-  function regionSprite(r, rgb) {
+  function regionSprite(r, rgb, styled) {
     var bx = box2(r), w = bx.x1 - bx.x0 + 1, h = bx.y1 - bx.y0 + 1, c = makeCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, L = P.L2;
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
-      if (L[(y + bx.y0) * bx.W + x + bx.x0] !== r) continue;
-      var o = (y * w + x) * 4; d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255;
+      var p = (y + bx.y0) * bx.W + x + bx.x0;
+      if (L[p] !== r) continue;
+      var o = (y * w + x) * 4;
+      if (styled) ink(d, o, p, rgb); else { d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255; }
     }
     g.putImageData(im, 0, 0);
     return { cv: c, x: bx.x0 / P.sc, y: bx.y0 / P.sc, w: w / P.sc, h: h / P.sc };
@@ -452,7 +535,7 @@
     var W = P.w * P.sc, Hh = P.h * P.sc;
     if (!P.prevCv) P.prevCv = makeCanvas(W, Hh);
     var g = P.prevCv.getContext('2d'), im = g.createImageData(W, Hh), d = im.data, L = P.L2, rc = P.res.regColor, rgb = P.rgb;
-    for (var p = 0, o = 0; p < L.length; p++, o += 4) { var c = rgb[rc[L[p]]]; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; }
+    for (var p = 0, o = 0; p < L.length; p++, o += 4) ink(d, o, p, rgb[rc[L[p]]]);
     g.putImageData(im, 0, 0); P.prevDirty = false;
   }
   function buildHighlight() {
@@ -589,7 +672,7 @@
     P.filled[r] = on ? 1 : 0; P.nFilled += on ? 1 : -1;
     var c = P.res.regColor[r]; P.remain[c] += on ? -1 : 1;
     if (on && at && V.anim) {
-      var sp = regionSprite(r, P.rgb[c]), dx = Math.max(at.x - sp.x, sp.x + sp.w - at.x), dy = Math.max(at.y - sp.y, sp.y + sp.h - at.y);
+      var sp = regionSprite(r, P.rgb[c], true), dx = Math.max(at.x - sp.x, sp.x + sp.w - at.x), dy = Math.max(at.y - sp.y, sp.y + sp.h - at.y);
       anims.push({ r: r, sp: sp, x: at.x, y: at.y, R: Math.sqrt(dx * dx + dy * dy) + 1, t0: now(), dur: 340 });
     } else paintRegion(r);
     if (V.hi) buildHighlight();
@@ -615,14 +698,18 @@
     if (!P || !H.undo.length) return;
     finishAnims();
     var a = H.undo.pop(); H.redo.push(a);
-    if (a.t === 'fill') setFilled(a.r, false); else setRegionNumber(a.r, a.from, false);
+    if (a.t === 'fill') setFilled(a.r, false);
+    else if (a.t === 'multi') a.list.forEach(function (r) { setFilled(r, false); });
+    else setRegionNumber(a.r, a.from, false);
     syncTools();
   }
   function redo() {
     if (!P || !H.redo.length) return;
     finishAnims();
     var a = H.redo.pop(); H.undo.push(a);
-    if (a.t === 'fill') setFilled(a.r, true); else setRegionNumber(a.r, a.to, false);
+    if (a.t === 'fill') setFilled(a.r, true);
+    else if (a.t === 'multi') a.list.forEach(function (r) { setFilled(r, true); });
+    else setRegionNumber(a.r, a.to, false);
     syncTools();
   }
   function updateProgress() {
@@ -704,6 +791,17 @@
     var s1 = clamp(view.s * f, fitScale() * 0.5, maxScale()); f = s1 / view.s;
     view.tx = sx - (sx - view.tx) * f; view.ty = sy - (sy - view.ty) * f; view.s = s1; view.fitted = false; clampView(); requestDraw();
   }
+  function zoomStep(f) {
+    if (!P) return;
+    var v = viewRect(), cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2;
+    var s1 = clamp(view.s * f, fitScale() * 0.5, maxScale()), k = s1 / view.s;
+    viewAnim = null;
+    var tx = cx - (cx - view.tx) * k, ty = cy - (cy - view.ty) * k, keep = { s: view.s, tx: view.tx, ty: view.ty };
+    view.s = s1; view.tx = tx; view.ty = ty; clampView();   // where it should land, kept inside the limits
+    var to = { s: view.s, tx: view.tx, ty: view.ty };
+    view.s = keep.s; view.tx = keep.tx; view.ty = keep.ty; view.fitted = false;
+    animateView(to.s, to.tx, to.ty);
+  }
   function animateView(s, tx, ty) {
     viewAnim = { s0: view.s, tx0: view.tx, ty0: view.ty, s1: s, tx1: tx, ty1: ty, t0: now(), dur: 360 };
     requestDraw();
@@ -723,12 +821,13 @@
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     viewAnim = null;
     if (ptrs.size === 1) {
-      gest = { mode: 'tap', x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, slop: slop(e), id: e.pointerId };
+      gest = { mode: 'tap', x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, slop: slop(e), id: e.pointerId,
+        swipe: V.swipe && !V.prev && !(e.pointerType === 'mouse' && e.shiftKey), col: P.sel, list: [] };
       gest.hold = setTimeout(function () {
         if (gest && gest.mode === 'tap') { gest.mode = 'held'; var q = toImage(gest.x0, gest.y0); openRecolor(regionAt(q.x, q.y)); if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {} }
       }, 520);
     } else if (ptrs.size === 2) {
-      if (gest) clearTimeout(gest.hold);
+      if (gest) { clearTimeout(gest.hold); endSwipe(); }
       var a = Array.from(ptrs.values()), r = cv.getBoundingClientRect();
       gest = { mode: 'pinch', d0: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, mx: (a[0].x + a[1].x) / 2 - r.left, my: (a[0].y + a[1].y) / 2 - r.top, s0: view.s, tx0: view.tx, ty0: view.ty };
     }
@@ -744,12 +843,29 @@
       clampView(); requestDraw(); return;
     }
     if (e.pointerId !== gest.id) return;
-    if (gest.mode === 'tap' && Math.hypot(e.clientX - gest.x0, e.clientY - gest.y0) > gest.slop) { gest.mode = 'pan'; clearTimeout(gest.hold); cv.classList.add('grab'); }
+    if (gest.mode === 'tap' && Math.hypot(e.clientX - gest.x0, e.clientY - gest.y0) > gest.slop) {
+      clearTimeout(gest.hold);
+      if (gest.swipe) { gest.mode = 'swipe'; gest.lx = gest.x0; gest.ly = gest.y0; }
+      else { gest.mode = 'pan'; cv.classList.add('grab'); }
+    }
+    if (gest.mode === 'swipe') swipeTo(e.clientX, e.clientY);
     if (gest.mode === 'pan') {
       view.tx += e.clientX - gest.lx; view.ty += e.clientY - gest.ly; view.fitted = false; clampView(); requestDraw();
     }
     gest.lx = e.clientX; gest.ly = e.clientY;
   });
+  // swipe to fill: every unpainted region of the colour chosen when the swipe began, along the path
+  function swipeTo(x1, y1) {
+    var x0 = gest.lx, y0 = gest.ly, n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 3));
+    for (var i = 1; i <= n; i++) {
+      var q = toImage(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n), r = regionAt(q.x, q.y);
+      if (r < 0 || P.filled[r] || P.res.regColor[r] !== gest.col) continue;
+      setFilled(r, true, { x: q.x, y: q.y }); gest.list.push(r);
+    }
+  }
+  function endSwipe() {
+    if (gest && gest.list && gest.list.length) { H.undo.push({ t: 'multi', list: gest.list }); H.redo = []; gest.list = []; syncTools(); }
+  }
   function endPtr(e) {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.delete(e.pointerId);
@@ -762,6 +878,7 @@
       return;
     }
     if (gest.mode === 'tap' && e.type === 'pointerup' && e.pointerId === gest.id) { var q = toImage(e.clientX, e.clientY); tap(q.x, q.y); }
+    if (gest.mode === 'swipe') endSwipe();
     if (!ptrs.size) gest = null;
   }
   cv.addEventListener('pointerup', endPtr);
@@ -981,7 +1098,7 @@
     if (P.unsaved) return;
     var bits = new Uint8Array((P.res.count + 7) >> 3);
     for (var r = 0; r < P.res.count; r++) if (P.filled[r]) bits[r >> 3] |= 1 << (r & 7);
-    var st = { colors: P.colors, ov: P.overrides, f: b64(bits), sel: P.sel, n: P.nFilled };
+    var st = { colors: P.colors, ov: P.overrides, f: b64(bits), sel: P.sel, n: P.nFilled, style: P.styleId, sk: P.styleK };
     if (!lsTry('s.' + P.id, st)) { toast('Storage is full: progress could not be saved. Delete an older puzzle in Puzzles.'); return; }
     var now2 = Date.now();
     if (withIndex || !saveState.lastIndex || now2 - saveState.lastIndex > 4000) { saveState.lastIndex = now2; updateIndex(); }
@@ -1008,7 +1125,7 @@
       var colors = (st.colors && st.colors.length === res.k) ? st.colors : res.hex.slice();
       return loadImg(rec.img).then(function (src) {
         setup({ id: id, name: meta.name || 'Puzzle', created: meta.created || Date.now(), orig: null, src: src }, res, rec.settings || DEF,
-          { colors: colors, base: res.hex.slice(), seed: rec.seed, overrides: st.ov, filled: filled, sel: st.sel });
+          { colors: colors, base: res.hex.slice(), seed: rec.seed, overrides: st.ov, filled: filled, sel: st.sel, style: st.style || 'flat', styleK: st.sk });
         S = Object.assign({}, DEF, rec.settings || {}); settingsToControls(S); pending = false; applyBtn.hidden = true;
         seedBump = (rec.seed || 1) - 1;
         if (!src) P.imgLost = true;
@@ -1077,6 +1194,6 @@
   // a handle for tests and the console
   window.Pinax = { version: VERSION, get puzzle() { return P; }, get view() { return view; }, get history() { return H; }, tap: tap, toImage: toImage, regionAt: regionAt,
     selectColor: selectColor, undo: undo, redo: redo, openPuzzle: openPuzzle, deletePuzzle: deletePuzzle, newPuzzle: newPuzzle, loadSample: loadSample,
-    applySettings: applySettings, exportArt: exportArt, renderTo: renderTo, setRegionNumber: setRegionNumber, giveHint: giveHint, fitView: fitView, zoomAt: zoomAt,
+    applySettings: applySettings, setStyle: setStyle, zoomStep: zoomStep, showStyleSheet: showStyleSheet, exportArt: exportArt, renderTo: renderTo, setRegionNumber: setRegionNumber, giveHint: giveHint, fitView: fitView, zoomAt: zoomAt,
     setColor: function (i, hex) { P.colors[i] = hex; renderPalList(); afterColors(); }, saveState: saveState, saveHeavy: saveHeavy, draw: draw, kit: function () { return kit; } };
 })();
