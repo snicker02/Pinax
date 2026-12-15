@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var APP = 'Pinax', VERSION = '1.1.0', NS = 'Pinax.';
+  var APP = 'Pinax', VERSION = '1.2.0', NS = 'Pinax.';
   var PBN = window.PBN, STY = window.PBNStyles;
 
   var PRESETS = {
@@ -61,6 +61,28 @@
   applyBtn.type = 'button'; applyBtn.className = 'pnx-apply'; applyBtn.textContent = 'Apply'; applyBtn.title = 'Apply the changed settings (Enter)'; applyBtn.hidden = true;
   applyBtn.addEventListener('click', function () { applySettings(); });
 
+  var guideBtn = document.createElement('button');
+  guideBtn.type = 'button'; guideBtn.className = 'pnx-guidebtn'; guideBtn.title = 'How to play (G)'; guideBtn.setAttribute('aria-label', 'Guide: how to play');
+  guideBtn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.6C6.6 2.5 4.6 2.2 2 2.4v10c2.6-.2 4.6.1 6 1.2 1.4-1.1 3.4-1.4 6-1.2v-10c-2.6-.2-4.6.1-6 1.2zM8 3.6v10"/></svg><span>Guide</span>';
+  guideBtn.addEventListener('click', function () { openGuide(); });
+
+  // the guide: a legend of the view's buttons, built from the buttons themselves so it always matches
+  function openGuide() {
+    var lg = $('guideLegend');
+    if (!lg.firstChild) {
+      ['tZoomOut', 'tZoomIn', 'tFit', 'tSwipe', 'tHi', 'tHint', 'tUndo', 'tNum', 'tUnder', 'tPrev', 'tFull'].forEach(function (id) {
+        var b = $(id); if (!b) return;
+        var row = document.createElement('div'); row.className = 'pnx-lg';
+        var ic = document.createElement('span'); ic.className = 'pnx-lgi'; ic.appendChild(b.querySelector('svg').cloneNode(true));
+        var tx = document.createElement('span'); tx.textContent = b.title.replace(/\s*\([^)]*\)\s*$/, '');
+        row.appendChild(ic); row.appendChild(tx); lg.appendChild(row);
+      });
+    }
+    $('guide').hidden = false; $('guide').querySelector('.pnx-guidecard').scrollTop = 0;
+    try { $('guideX').focus({ preventScroll: true }); } catch (e) {}
+  }
+  function closeGuide() { $('guide').hidden = true; }
+
   function initShell() {
     if (window.SnickerKit) {
       try {
@@ -86,8 +108,9 @@
                     { label: 'Finished colours', run: function (o) { exportArt(o, 'preview'); } }]
           },
           keys: [['Tap / click', 'Paint the region with the selected colour'], ['Hold / right-click', 'Give a region another number'],
-            ['← →', 'Previous / next colour'], ['H · I', 'Highlight this number · Hint'], ['N · O · P', 'Numbers · Original underneath · Finished preview'], ['+ · − · 0', 'Zoom in · Zoom out · Fit the picture'], ['S', 'Swipe to fill on / off'], ['Enter', 'Apply changed settings']]
+            ['← →', 'Previous / next colour'], ['H · I', 'Highlight this number · Hint'], ['N · O · P', 'Numbers · Original underneath · Finished preview'], ['+ · − · 0', 'Zoom in · Zoom out · Fit the picture'], ['S', 'Swipe to fill on / off'], ['G', 'Guide: how to play'], ['Enter', 'Apply changed settings']]
         });
+        kit.addTop(guideBtn);
         kit.addTop(applyBtn);
         $('panels').hidden = true;
         return;
@@ -103,7 +126,7 @@
       if (a === 'open') $('fPick').click(); else if (a === 'undo') undo(); else if (a === 'redo') redo();
       else if (P) exportArt({ w: P.w * 2, h: P.h * 2, ext: 'png', mime: 'image/png' }, a);
     });
-    bar.appendChild(applyBtn);
+    bar.appendChild(guideBtn); bar.appendChild(applyBtn);
     document.body.insertBefore(bar, document.body.firstChild);
   }
   function toast(msg) {
@@ -230,6 +253,8 @@
     $('tPrev').onclick = function () { setView('prev', !V.prev); };
     $('tFull').onclick = toggleFull;
     $('recolorX').onclick = closeRecolor;
+    $('guideX').onclick = closeGuide; $('guideGo').onclick = closeGuide; $('wGuide').onclick = openGuide;
+    $('guide').addEventListener('pointerdown', function (e) { if (e.target === $('guide')) closeGuide(); });
     $('stylesX').onclick = function () { $('styles').hidden = true; };
     $('styles').addEventListener('pointerdown', function (e) { if (e.target === $('styles')) $('styles').hidden = true; });
     $('stylesGrid').addEventListener('click', function (e) { var b = e.target.closest('.pnx-stylecard'); if (!b) return; $('styles').hidden = true; $('sStyle').value = b.dataset.id; setStyle(b.dataset.id); });
@@ -246,7 +271,7 @@
         if (!kit && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
         return;
       }
-      if (e.key === 'Escape') { if (!$('styles').hidden) $('styles').hidden = true; else if (!$('recolor').hidden) closeRecolor(); else if (!$('done').hidden) $('done').hidden = true; return; }
+      if (e.key === 'Escape') { if (!$('guide').hidden) closeGuide(); else if (!$('styles').hidden) $('styles').hidden = true; else if (!$('recolor').hidden) closeRecolor(); else if (!$('done').hidden) $('done').hidden = true; return; }
       if (!P) return;
       var k = e.key.toLowerCase();
       if (k === 'n') setView('num', !V.num);
@@ -255,6 +280,7 @@
       else if (k === 'h') setView('hi', !V.hi);
       else if (k === 'i') giveHint();
       else if (k === '0') fitView(true);
+      else if (k === 'g') { if ($('guide').hidden) openGuide(); else closeGuide(); }
       else if (e.key === '+' || e.key === '=') zoomStep(1.6);
       else if (e.key === '-' || e.key === '_') zoomStep(1 / 1.6);
       else if (k === 's') setView('swipe', !V.swipe);
@@ -1194,6 +1220,6 @@
   // a handle for tests and the console
   window.Pinax = { version: VERSION, get puzzle() { return P; }, get view() { return view; }, get history() { return H; }, tap: tap, toImage: toImage, regionAt: regionAt,
     selectColor: selectColor, undo: undo, redo: redo, openPuzzle: openPuzzle, deletePuzzle: deletePuzzle, newPuzzle: newPuzzle, loadSample: loadSample,
-    applySettings: applySettings, setStyle: setStyle, zoomStep: zoomStep, showStyleSheet: showStyleSheet, exportArt: exportArt, renderTo: renderTo, setRegionNumber: setRegionNumber, giveHint: giveHint, fitView: fitView, zoomAt: zoomAt,
+    applySettings: applySettings, openGuide: openGuide, setStyle: setStyle, zoomStep: zoomStep, showStyleSheet: showStyleSheet, exportArt: exportArt, renderTo: renderTo, setRegionNumber: setRegionNumber, giveHint: giveHint, fitView: fitView, zoomAt: zoomAt,
     setColor: function (i, hex) { P.colors[i] = hex; renderPalList(); afterColors(); }, saveState: saveState, saveHeavy: saveHeavy, draw: draw, kit: function () { return kit; } };
 })();

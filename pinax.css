@@ -177,3 +177,22 @@ body.pnx-nokit .pnx-sec { border-bottom: 1px solid var(--pnx-line); padding-bott
 .pnx-stylecard canvas { width: 100%; height: auto; border-radius: 6px; background: #fff; }
 .pnx-stylecard.sel { border-color: var(--sk-accent, #4a8cff); }
 .pnx-stylecard:hover { background: rgba(127, 127, 127, 0.22); }
+
+/* guide */
+.pnx-guide { position: fixed; z-index: 1000; }
+.pnx-guidecard { max-width: 520px; text-align: left; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
+.pnx-guidecard .pnx-pophead b { font-size: 18px; }
+.pnx-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.pnx-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.pnx-steps p { margin: 2px 0 0; font-size: 14px; line-height: 1.4; }
+.pnx-steps i { font-style: normal; font-weight: 600; color: var(--pnx-text); }
+.pnx-stepn { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--pnx-accent); color: var(--pnx-ink); font: 700 14px system-ui, sans-serif; }
+.pnx-gh { margin: 16px 0 8px; font-size: 14px; }
+.pnx-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 12px; font-size: 13px; color: var(--pnx-dim); }
+.pnx-lg { display: flex; gap: 8px; align-items: center; }
+.pnx-lgi { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--pnx-raised); border: 1px solid var(--pnx-line); color: var(--pnx-text); }
+.pnx-lgi svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.pnx-guidebtn { display: inline-flex; align-items: center; gap: 6px; }
+.pnx-guidebtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.pnx-link { background: none; border: 0; padding: 4px; color: var(--pnx-accent); font: inherit; text-decoration: underline; cursor: pointer; }
+@media (max-width: 600px) { .pnx-guidebtn span { display: none; } }

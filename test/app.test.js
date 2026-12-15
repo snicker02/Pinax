@@ -142,6 +142,15 @@ function dump(w) { const o = {}; for (let i = 0; i < w.localStorage.length; i++)
   w.Pinax.selectColor(res.regColor[rOv]); w.Pinax.giveHint(); await sleep(450);
   console.log('  ok undo/redo, live palette edit, region override, long-press picker, hint');
 
+  // 6a. guide: opens from the top button and G, lists the view's buttons, closes with Got it / Escape
+  { const gb = d.querySelector('.pnx-guidebtn'); assert(gb, 'guide button at the top'); gb.click();
+    assert(!d.getElementById('guide').hidden, 'guide opens');
+    assert(d.querySelectorAll('#guide .pnx-steps li').length >= 5, 'guide has steps');
+    assert(d.querySelectorAll('#guideLegend .pnx-lg svg').length >= 10, 'guide shows the view buttons');
+    d.getElementById('guideGo').click(); assert(d.getElementById('guide').hidden, 'Got it closes');
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'g', bubbles: true })); assert(!d.getElementById('guide').hidden, 'G opens');
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); assert(d.getElementById('guide').hidden, 'Escape closes');
+    console.log('  ok guide: top button, G, legend of ' + d.querySelectorAll('#guideLegend .pnx-lg').length + ' buttons, Got it / Escape'); }
   // 6b. zoom buttons zoom around the view centre
   w.Pinax.fitView(false); const s0 = w.Pinax.view.s;
   d.getElementById('tZoomIn').click(); await until(() => Math.abs(w.Pinax.view.s / s0 - 1.6) < 0.002, 3000, 'zoom in x1.6');
