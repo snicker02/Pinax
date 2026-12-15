@@ -169,3 +169,11 @@ body.pnx-nokit .pnx-sec { border-bottom: 1px solid var(--pnx-line); padding-bott
 @media (max-width: 420px) {
   .pnx-sw { width: 46px; height: 46px; }
 }
+
+/* paint style chooser */
+.pnx-stylescard { max-width: min(760px, 94vw); max-height: 88vh; overflow: auto; }
+.pnx-stylesgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pnx-stylecard { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 10px; border: 2px solid transparent; background: rgba(127, 127, 127, 0.12); color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.pnx-stylecard canvas { width: 100%; height: auto; border-radius: 6px; background: #fff; }
+.pnx-stylecard.sel { border-color: var(--sk-accent, #4a8cff); }
+.pnx-stylecard:hover { background: rgba(127, 127, 127, 0.22); }

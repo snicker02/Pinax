@@ -1,13 +1,13 @@
 {
   "name": "pinax",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Paint by numbers from your own pictures",
   "license": "MIT",
   "author": "Brad Stefanov (snicker02)",
   "private": true,
   "scripts": {
-    "check": "node --check pbn-core.js && node --check app.js && node --check snicker-ui.js",
-    "test": "npm run check && node test/core.test.js && node test/app.test.js"
+    "check": "node --check pbn-core.js && node --check pbn-styles.js && node --check app.js && node --check snicker-ui.js",
+    "test": "npm run check && node test/core.test.js && node test/styles.test.js && node test/app.test.js"
   },
   "devDependencies": {
     "canvas": "^3.1.0",
