@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var APP = 'Pinax', VERSION = '1.2.0', NS = 'Pinax.';
+  var APP = 'Pinax', VERSION = '1.3.0', NS = 'Pinax.';
   var PBN = window.PBN, STY = window.PBNStyles;
 
   var PRESETS = {
@@ -17,8 +17,8 @@
     grey: ['#ffffff', '#e6e6e6', '#cccccc', '#b3b3b3', '#999999', '#808080', '#666666', '#4d4d4d', '#333333', '#1a1a1a', '#000000']
   };
   var SMOOTH_NAMES = ['Off', 'Light', 'Medium', 'Strong'];
-  var DEF = { size: 900, smooth: 1, colors: 16, palMode: 'image', minSize: 60, thin: true };
-  var DEFV = { line: 0.7, lab: 1, labMin: 7, num: true, under: false, underA: 0.3, prev: false, hi: false, anim: true, confirm: true, full: false, style: 'flat', styleK: 1, swipe: false };
+  var DEF = { size: 900, smooth: 1, colors: 16, palMode: 'image', minSize: 60, thin: true, focusColors: 6 };
+  var DEFV = { line: 0.7, lab: 1, labMin: 7, num: true, under: false, underA: 0.3, prev: false, hi: false, anim: true, confirm: true, full: false, style: 'flat', styleK: 1, swipe: false, fmSize: 30 };
 
   /* ---------------- small helpers ---------------- */
   function $(id) { return document.getElementById(id); }
@@ -93,6 +93,7 @@
             { id: 'picture', title: 'Picture', icon: 'camera', el: $('secImage') },
             { id: 'palette', title: 'Palette', icon: 'color', el: $('secPalette') },
             { id: 'paint', title: 'Paint', icon: 'brush', el: $('secPaint') },
+            { id: 'focus', title: 'Focus', icon: 'sparkle', el: $('secFocus') },
             { id: 'regions', title: 'Regions', icon: 'shape', el: $('secRegions') },
             { id: 'view', title: 'View', icon: 'lens', el: $('secView') },
             { id: 'puzzles', title: 'Puzzles', icon: 'layers', el: $('secPuzzles') }
@@ -108,7 +109,7 @@
                     { label: 'Finished colours', run: function (o) { exportArt(o, 'preview'); } }]
           },
           keys: [['Tap / click', 'Paint the region with the selected colour'], ['Hold / right-click', 'Give a region another number'],
-            ['← →', 'Previous / next colour'], ['H · I', 'Highlight this number · Hint'], ['N · O · P', 'Numbers · Original underneath · Finished preview'], ['+ · − · 0', 'Zoom in · Zoom out · Fit the picture'], ['S', 'Swipe to fill on / off'], ['G', 'Guide: how to play'], ['Enter', 'Apply changed settings']]
+            ['← →', 'Previous / next colour'], ['H · I', 'Highlight this number · Hint'], ['N · O · P', 'Numbers · Original underneath · Finished preview'], ['+ · − · 0', 'Zoom in · Zoom out · Fit the picture'], ['S', 'Swipe to fill on / off'], ['G', 'Guide: how to play'], ['F', 'Mark focus areas (B brush · E eraser · [ ] size · Enter done)'], ['Enter', 'Apply changed settings']]
         });
         kit.addTop(guideBtn);
         kit.addTop(applyBtn);
@@ -137,7 +138,7 @@
   }
 
   /* ---------------- settings controls ---------------- */
-  var PIPE = ['sSize', 'sSmooth', 'sColors', 'sMin', 'cThin', 'sPalMode'];
+  var PIPE = ['sSize', 'sSmooth', 'sColors', 'sMin', 'cThin', 'sPalMode', 'sFocusCols'];
   function readouts() {
     $('sSizeV').textContent = $('sSize').value + ' px';
     $('sSmoothV').textContent = SMOOTH_NAMES[+$('sSmooth').value];
@@ -148,6 +149,8 @@
     $('sLabMinV').textContent = $('sLabMin').value + ' px';
     $('sUnderV').textContent = Math.round($('sUnder').value * 100) + '%';
     $('sStyleKV').textContent = Math.round($('sStyleK').value * 100) + '%';
+    $('sFocusColsV').textContent = $('sFocusCols').value;
+    $('fmSizeV').textContent = $('fmSize').value + ' px';
     kitSync();
   }
   // snicker-kit redraws its own copy of a control on an input event inside the section; set from code, nothing fires, so nudge it
@@ -156,18 +159,18 @@
     if (!kit || kitSyncT) return;
     kitSyncT = setTimeout(function () {
       kitSyncT = 0;
-      ['sSize', 'sPalMode', 'sStyle', 'sLine', 'cNum'].forEach(function (id) { var el = $(id); if (el && el.parentNode) el.parentNode.dispatchEvent(new Event('input', { bubbles: true })); });
+      ['sSize', 'sPalMode', 'sStyle', 'sLine', 'cNum', 'sFocusCols'].forEach(function (id) { var el = $(id); if (el && el.parentNode) el.parentNode.dispatchEvent(new Event('input', { bubbles: true })); });
     }, 0);
   }
   function settingsToControls(s) {
     $('sSize').value = s.size; $('sSmooth').value = s.smooth; $('sColors').value = s.colors; $('sMin').value = s.minSize;
-    $('cThin').checked = !!s.thin; $('sPalMode').value = s.palMode;
+    $('cThin').checked = !!s.thin; $('sPalMode').value = s.palMode; $('sFocusCols').value = s.focusColors || DEF.focusColors;
     if ($('sPalMode').value !== s.palMode) $('sPalMode').value = 'image';
     $('sColors').disabled = s.palMode === 'locked';
     readouts();
   }
   function controlsToSettings() {
-    return { size: +$('sSize').value, smooth: +$('sSmooth').value, colors: +$('sColors').value, minSize: +$('sMin').value, thin: $('cThin').checked, palMode: $('sPalMode').value };
+    return { size: +$('sSize').value, smooth: +$('sSmooth').value, colors: +$('sColors').value, minSize: +$('sMin').value, thin: $('cThin').checked, palMode: $('sPalMode').value, focusColors: +$('sFocusCols').value };
   }
   function viewToControls() {
     $('sLine').value = V.line; $('sLab').value = V.lab; $('sLabMin').value = V.labMin; $('sUnder').value = V.underA;
@@ -219,6 +222,13 @@
       V.styleK = +$('sStyleK').value; readouts(); saveView();
       if (P) { P.styleK = V.styleK; if (!kT) kT = requestAnimationFrame(function () { kT = 0; repaintFill(); P.prevDirty = true; if (V.prev) ensurePreview(); requestDraw(); saveStateSoon(); }); }
     });
+    $('bFocus').onclick = function () { focusStart(); };
+    $('bFocusClear').onclick = function () { if (!P || !P.focus) return toast('There are no focus areas'); focusApply(null); };
+    $('fmBrush').onclick = function () { focusTool(false); }; $('fmErase').onclick = function () { focusTool(true); };
+    $('fmUndo').onclick = focusUndo; $('fmClear').onclick = focusClearAll;
+    $('fmCancel').onclick = focusCancel; $('fmDone').onclick = focusDone;
+    $('fmSize').addEventListener('input', function () { V.fmSize = +$('fmSize').value; saveView(); readouts(); requestDraw(); });
+    $('fmSize').value = V.fmSize || 30;
     $('bStyleAll').onclick = function () { if (P) showStyleSheet(); else toast('Load a picture first'); };
     $('cConfirm').addEventListener('change', function () {
       V.confirm = $('cConfirm').checked; saveView();
@@ -266,6 +276,17 @@
     document.addEventListener('keydown', function (e) {
       var t = e.target, tag = t && t.tagName;
       var typing = tag === 'TEXTAREA' || (tag === 'INPUT' && !/^(range|checkbox|color|radio)$/.test(t.type)) || (t && t.isContentEditable);
+      if (FM.on && !typing) {
+        if (e.key === 'Enter') { e.preventDefault(); focusDone(); return; }
+        if (e.key === 'Escape') { e.preventDefault(); focusCancel(); return; }
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); focusUndo(); return; }
+        var fk = e.key.toLowerCase();
+        if (fk === 'b') focusTool(false); else if (fk === 'e') focusTool(true);
+        else if (e.key === '[' || e.key === ']') { var sz = $('fmSize'); sz.value = +sz.value + (e.key === ']' ? 6 : -6); sz.dispatchEvent(new Event('input')); }
+        else if (e.key === '+' || e.key === '=') zoomStep(1.6); else if (e.key === '-' || e.key === '_') zoomStep(1 / 1.6); else if (fk === '0') fitView(true);
+        else return;
+        e.preventDefault(); return;
+      }
       if (e.key === 'Enter') { if (pending && !typing && tag !== 'BUTTON' && tag !== 'SELECT') { e.preventDefault(); applySettings(); } return; }
       if (typing || e.ctrlKey || e.metaKey || e.altKey) {
         if (!kit && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
@@ -284,6 +305,7 @@
       else if (e.key === '+' || e.key === '=') zoomStep(1.6);
       else if (e.key === '-' || e.key === '_') zoomStep(1 / 1.6);
       else if (k === 's') setView('swipe', !V.swipe);
+      else if (k === 'f') focusStart();
       else if (e.key === 'ArrowRight' || e.key === ']') selectColor((P.sel + 1) % P.k);
       else if (e.key === 'ArrowLeft' || e.key === '[') selectColor((P.sel + P.k - 1) % P.k);
       else return;
@@ -350,10 +372,11 @@
     var s = controlsToSettings();
     if (!P) { S = s; lsTry('settings', S); pending = false; applyBtn.hidden = true; return; }
     if (!force && JSON.stringify(s) === JSON.stringify(S)) { pending = false; applyBtn.hidden = true; return; }
+    if (!force && !P.focus && JSON.stringify(Object.assign({}, s, { focusColors: 0 })) === JSON.stringify(Object.assign({}, S, { focusColors: 0 }))) { S = s; lsTry('settings', S); pending = false; applyBtn.hidden = true; return; }
     if (P.nFilled > 0 && !window.confirm('Making the puzzle again clears the painting done so far (' + P.nFilled + ' regions). Go ahead?')) { settingsToControls(S); pending = false; applyBtn.hidden = true; return; }
     var resized = s.size !== P.settings.size;
     S = s; lsTry('settings', S); pending = false; applyBtn.hidden = true;
-    var meta = { id: P.id, name: P.name, created: P.created, orig: P.orig, src: P.src };
+    var meta = { id: P.id, name: P.name, created: P.created, orig: P.orig, src: P.src, focus: P.focus || null };
     if (resized) {
       if (P.orig) meta.src = workingCanvas(P.orig, S.size);
       else if (P.src) { meta.src = workingCanvas(P.src, S.size); if (S.size > Math.max(P.src.width, P.src.height)) toast('Only the saved copy of the picture is here, so it is enlarged'); }
@@ -368,7 +391,9 @@
     var mode = s.palMode.indexOf('preset:') === 0 ? 'preset' : s.palMode;
     if (mode === 'locked' && !(prev && prev.res)) mode = 'image';
     var w = meta.src.width, h = meta.src.height;
-    var opts = { smooth: s.smooth, colors: s.colors, minSize: s.minSize, thin: s.thin, seed: 1 + seedBump, mode: mode,
+    // focus areas are kept at the size they were painted: follow the picture to its new size
+    if (meta.focus && (meta.focus.w !== w || meta.focus.h !== h)) meta.focus = resampleMask(meta.focus, w, h);
+    var opts = { focus: meta.focus ? meta.focus.m : null, focusColors: s.focusColors || DEF.focusColors, smooth: s.smooth, colors: s.colors, minSize: s.minSize, thin: s.thin, seed: 1 + seedBump, mode: mode,
       lockedLab: mode === 'locked' ? prev.res.lab : null, preset: mode === 'preset' ? PRESETS[s.palMode.slice(7)] : null };
     var t0 = now();
     return frame().then(function () {
@@ -391,6 +416,7 @@
     P = {
       id: meta.id, name: meta.name, created: meta.created, orig: meta.orig || null, src: meta.src || null,
       w: res.w, h: res.h, res: res, k: res.k, settings: Object.assign({}, settings), seed: o.seed || 1,
+      focus: meta.focus && meta.focus.w === res.w && meta.focus.h === res.h ? meta.focus : null,
       base: o.base, colors: o.colors, rgb: [], overrides: {}, origColor: Int32Array.from(res.regColor),
       filled: new Uint8Array(res.count), nFilled: 0, remain: new Int32Array(res.k), sel: 0, hintI: 0, wasDone: false
     };
@@ -410,7 +436,7 @@
     buildLayers();
     settingsToControls(P.settings);
     $('welcome').hidden = true; $('done').hidden = true; $('topbar').hidden = false;
-    renderBar(); renderPalList(); updateProgress(); syncTools();
+    renderBar(); renderPalList(); updateProgress(); syncTools(); focusInfo();
     fitView(false);
     lsTry('current', P.id);
   }
@@ -721,6 +747,7 @@
     buildHighlight(); updateBar(false); renderPalList(); updateProgress(); syncTools(); requestDraw(); saveStateSoon();
   }
   function undo() {
+    if (FM.on) return focusUndo();
     if (!P || !H.undo.length) return;
     finishAnims();
     var a = H.undo.pop(); H.redo.push(a);
@@ -794,7 +821,8 @@
     requestDraw();
   }
   function viewRect() {   // the part of the view not covered by the top tools and the palette bar (CSS px)
-    var r = cv.getBoundingClientRect(), top = 52, bot = $('pbarWrap').offsetHeight ? $('pbarWrap').offsetHeight + 12 : 8;
+    var r = cv.getBoundingClientRect(), top = 52, bar = FM.on ? $('focusBar') : $('pbarWrap'), bot = bar.offsetHeight ? bar.offsetHeight + 12 : 8;
+    if (FM.on) top = 8;
     if (r.height < 260) { top = 46; }
     return { x0: 6, y0: top, x1: r.width - 6, y1: Math.max(top + 40, r.height - bot), w: r.width, h: r.height };
   }
@@ -846,6 +874,11 @@
     try { cv.setPointerCapture(e.pointerId); } catch (er) {}
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     viewAnim = null;
+    if (FM.on && ptrs.size === 1 && !(e.pointerType === 'mouse' && e.shiftKey)) {
+      gest = { mode: 'brush', id: e.pointerId, lx: e.clientX, ly: e.clientY, t0: now(), n: 0 };
+      focusStrokeStart(); focusStamp(e.clientX, e.clientY, e.clientX, e.clientY); return;
+    }
+    if (FM.on && ptrs.size === 1) { gest = { mode: 'pan', x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, id: e.pointerId, slop: 0 }; return; }
     if (ptrs.size === 1) {
       gest = { mode: 'tap', x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, slop: slop(e), id: e.pointerId,
         swipe: V.swipe && !V.prev && !(e.pointerType === 'mouse' && e.shiftKey), col: P.sel, list: [] };
@@ -853,6 +886,7 @@
         if (gest && gest.mode === 'tap') { gest.mode = 'held'; var q = toImage(gest.x0, gest.y0); openRecolor(regionAt(q.x, q.y)); if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {} }
       }, 520);
     } else if (ptrs.size === 2) {
+      if (gest && gest.mode === 'brush') focusStrokeAbort();   // a second finger: it was the start of a pinch, not a stroke
       if (gest) { clearTimeout(gest.hold); endSwipe(); }
       var a = Array.from(ptrs.values()), r = cv.getBoundingClientRect();
       gest = { mode: 'pinch', d0: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, mx: (a[0].x + a[1].x) / 2 - r.left, my: (a[0].y + a[1].y) / 2 - r.top, s0: view.s, tx0: view.tx, ty0: view.ty };
@@ -869,6 +903,7 @@
       clampView(); requestDraw(); return;
     }
     if (e.pointerId !== gest.id) return;
+    if (gest.mode === 'brush') { focusStamp(gest.lx, gest.ly, e.clientX, e.clientY); gest.lx = e.clientX; gest.ly = e.clientY; gest.n++; return; }
     if (gest.mode === 'tap' && Math.hypot(e.clientX - gest.x0, e.clientY - gest.y0) > gest.slop) {
       clearTimeout(gest.hold);
       if (gest.swipe) { gest.mode = 'swipe'; gest.lx = gest.x0; gest.ly = gest.y0; }
@@ -903,6 +938,7 @@
       else if (!ptrs.size) gest = null;
       return;
     }
+    if (gest.mode === 'brush') { focusStrokeEnd(); gest = null; return; }
     if (gest.mode === 'tap' && e.type === 'pointerup' && e.pointerId === gest.id) { var q = toImage(e.clientX, e.clientY); tap(q.x, q.y); }
     if (gest.mode === 'swipe') endSwipe();
     if (!ptrs.size) gest = null;
@@ -910,7 +946,9 @@
   cv.addEventListener('pointerup', endPtr);
   cv.addEventListener('pointercancel', endPtr);
   cv.addEventListener('lostpointercapture', function (e) { if (ptrs.has(e.pointerId)) endPtr(e); });
-  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (!P) return; var q = toImage(e.clientX, e.clientY); openRecolor(regionAt(q.x, q.y)); });
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (!P || FM.on) return; var q = toImage(e.clientX, e.clientY); openRecolor(regionAt(q.x, q.y)); });
+  cv.addEventListener('pointermove', function (e) { if (FM.on && e.pointerType === 'mouse') { var r = cv.getBoundingClientRect(); FM.hover = { x: e.clientX - r.left, y: e.clientY - r.top }; requestDraw(); } });
+  cv.addEventListener('pointerleave', function () { if (FM.hover) { FM.hover = null; requestDraw(); } });
   cv.addEventListener('wheel', function (e) {
     if (!P) return;
     e.preventDefault(); viewAnim = null;
@@ -928,6 +966,100 @@
   });
   document.addEventListener('dragover', function (e) { e.preventDefault(); });
   document.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f && !viewer.contains(e.target)) loadFile(f); });
+
+  /* ---------------- focus areas: paint over faces (or anything) that should get smooth, natural shading ---------------- */
+  var FM = { on: false };
+  function resampleMask(f, w, h) {
+    var m = new Uint8Array(w * h);
+    for (var y = 0; y < h; y++) { var sy = Math.min(f.h - 1, Math.floor((y + 0.5) * f.h / h)) * f.w; for (var x = 0; x < w; x++) m[y * w + x] = f.m[sy + Math.min(f.w - 1, Math.floor((x + 0.5) * f.w / w))]; }
+    return { w: w, h: h, m: m };
+  }
+  function maskShare(m) { var c = 0; for (var i = 0; i < m.length; i++) c += m[i]; return c / m.length; }
+  function focusInfo() {
+    var el = $('focusInfo'); if (!el) return;
+    el.textContent = !P ? 'Load a picture first.' : P.focus ? 'Focus areas cover ' + Math.max(1, Math.round(maskShare(P.focus.m) * 100)) + '% of the picture.' : 'No focus areas yet.';
+    $('bFocusClear').disabled = !(P && P.focus);
+  }
+  function focusStart() {
+    if (!P) return toast('Load a picture first');
+    if (FM.on) return;
+    if (!P.src) return toast('The picture of this puzzle was not saved, so focus areas can’t be marked');
+    var w = P.w, h = P.h, m = P.focus ? new Uint8Array(P.focus.m) : new Uint8Array(w * h);
+    var ov = makeCanvas(w, h), og = ov.getContext('2d'), im = og.createImageData(w, h);
+    FM = { on: true, erase: false, m: m, w: w, h: h, start: new Uint8Array(m), cv: ov, g: og, im: im, undo: [], hover: null };
+    for (var p = 0; p < m.length; p++) if (m[p]) tint(im.data, p * 4, 1);
+    og.putImageData(im, 0, 0);
+    finishAnims(); closeRecolor();
+    document.body.classList.add('pnx-focusing'); $('focusBar').hidden = false;
+    focusTool(false); syncFocusBar();
+    if (view.fitted) fitView(false); else clampView();   // room for the brush bar
+    requestDraw();
+    toast('Paint over faces or anything that should look smooth · two fingers (or Shift+drag) move');
+  }
+  function tint(d, o, on) { if (on) { d[o] = 255; d[o + 1] = 150; d[o + 2] = 30; d[o + 3] = 120; } else d[o + 3] = 0; }
+  function focusTool(erase) { FM.erase = erase; $('fmBrush').classList.toggle('on', !erase); $('fmErase').classList.toggle('on', erase); requestDraw(); }
+  function syncFocusBar() { $('fmUndo').disabled = !FM.undo.length; var any = false; for (var i = 0; i < FM.m.length; i++) if (FM.m[i]) { any = true; break; } $('fmClear').disabled = !any; }
+  function focusStrokeStart() { FM.undo.push(new Uint8Array(FM.m)); if (FM.undo.length > 25) FM.undo.shift(); }
+  function focusStrokeEnd() { syncFocusBar(); }
+  function focusStrokeAbort() { var prev = FM.undo.pop(); if (prev) focusSetMask(prev); }
+  function focusSetMask(m) {
+    FM.m = m; var d = FM.im.data;
+    for (var p = 0; p < m.length; p++) tint(d, p * 4, m[p]);
+    FM.g.putImageData(FM.im, 0, 0); syncFocusBar(); requestDraw();
+  }
+  function focusUndo() { if (!FM.on) return; var prev = FM.undo.pop(); if (prev) focusSetMask(prev); }
+  function focusClearAll() { if (!FM.on) return; focusStrokeStart(); focusSetMask(new Uint8Array(FM.m.length)); }
+  // a round brush stamped along the drag; its size is in screen pixels, so it feels the same at any zoom
+  function focusStamp(x0, y0, x1, y1) {
+    var a = toImage(x0, y0), b = toImage(x1, y1), R = (+$('fmSize').value / 2) / view.s, R2 = R * R, w = FM.w, h = FM.h, m = FM.m, d = FM.im.data, v = FM.erase ? 0 : 1;
+    var minx = Math.max(0, Math.floor(Math.min(a.x, b.x) - R)), maxx = Math.min(w - 1, Math.ceil(Math.max(a.x, b.x) + R));
+    var miny = Math.max(0, Math.floor(Math.min(a.y, b.y) - R)), maxy = Math.min(h - 1, Math.ceil(Math.max(a.y, b.y) + R));
+    if (minx > maxx || miny > maxy) return;
+    var dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+    for (var y = miny; y <= maxy; y++) for (var x = minx; x <= maxx; x++) {
+      var px = x + 0.5, py = y + 0.5, t = L2 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / L2)) : 0;
+      var ex = px - a.x - t * dx, ey = py - a.y - t * dy;
+      if (ex * ex + ey * ey <= R2) { var p = y * w + x; if (m[p] !== v) { m[p] = v; tint(d, p * 4, v); } }
+    }
+    FM.g.putImageData(FM.im, 0, 0, minx, miny, maxx - minx + 1, maxy - miny + 1);
+    requestDraw();
+  }
+  function drawFocus(s, w, h) {
+    if (P.src) ctx.drawImage(P.src, 0, 0, w, h);
+    ctx.globalAlpha = 0.18; ctx.drawImage(P.lineCv, 0, 0, w, h); ctx.globalAlpha = 1;
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(FM.cv, 0, 0, w, h);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (FM.hover) {
+      var r = +$('fmSize').value / 2;
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(FM.hover.x, FM.hover.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1; ctx.strokeStyle = FM.erase ? '#ffffff' : '#ff9a1e'; ctx.beginPath(); ctx.arc(FM.hover.x, FM.hover.y, r, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  function focusEnd() {
+    FM = { on: false }; document.body.classList.remove('pnx-focusing'); $('focusBar').hidden = true;
+    if (view.fitted) fitView(false); else clampView();
+    requestDraw();
+  }
+  function focusCancel() { if (FM.on) { focusEnd(); toast('Focus areas not changed'); } }
+  function focusDone() {
+    if (!FM.on) return;
+    var m = FM.m, same = true, any = false;
+    for (var i = 0; i < m.length; i++) { if (m[i] !== FM.start[i]) same = false; if (m[i]) any = true; }
+    var f = any ? { w: FM.w, h: FM.h, m: m } : null;
+    focusEnd();
+    if (same) return toast('Focus areas not changed');
+    focusApply(f);
+  }
+  // make the puzzle again with these focus areas (null: none)
+  function focusApply(f) {
+    if (!P) return;
+    if (!P.src) return toast('The picture of this puzzle was not saved, so it can’t be made again');
+    if (P.nFilled > 0 && !window.confirm('Making the puzzle again with the focus areas clears the painting done so far (' + P.nFilled + ' regions). Go ahead?')) return;
+    S = controlsToSettings(); lsTry('settings', S); pending = false; applyBtn.hidden = true;
+    var meta = { id: P.id, name: P.name, created: P.created, orig: P.orig, src: P.src, focus: f };
+    if (S.size !== P.settings.size && P.orig) meta.src = workingCanvas(P.orig, S.size);
+    generate(meta, S, P);
+  }
 
   /* ---------------- drawing ---------------- */
   var drawQ = 0;
@@ -948,6 +1080,7 @@
     var close = s * P.sc >= 5;   // past ~2.5x: crisp fills (no smoothing) and thin vector outlines
     ctx.imageSmoothingEnabled = !close; if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
     ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 12 / s * dpr; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+    if (FM.on) { drawFocus(s, w, h); if (more) requestDraw(); return; }
     if (V.under && P.src && !V.prev) { ctx.globalAlpha = V.underA; ctx.drawImage(P.src, 0, 0, w, h); ctx.globalAlpha = 1; }
     if (V.prev) { ensurePreview(); ctx.drawImage(P.prevCv, 0, 0, w, h); }
     else ctx.drawImage(P.fillCv, 0, 0, w, h);
@@ -1102,6 +1235,7 @@
       if (p !== P) return false;
       var lab = Array.from(p.res.lab, function (v) { return Math.round(v * 100) / 100; });
       var rec = { v: 1, w: p.w, h: p.h, settings: p.settings, seed: p.seed, k: p.k, lab: lab, base: p.base, map: b64(m.b), z: m.z, img: '' };
+      if (p.focus) rec.fm = b64(PBN.encodeIdx(p.focus.m));
       // the picture is only needed for the faint underlay and for making the puzzle again: shrink it until it fits
       var tries = p.src ? [[1, 0.85], [0.75, 0.75], [0.55, 0.65], [0.4, 0.55], [0, 0]] : [[0, 0]];
       for (var i = 0; i < tries.length; i++) {
@@ -1150,7 +1284,8 @@
       if (st.f) { var bits = unb64(st.f); filled = new Uint8Array(res.count); for (var r = 0; r < res.count; r++) filled[r] = (bits[r >> 3] >> (r & 7)) & 1; }
       var colors = (st.colors && st.colors.length === res.k) ? st.colors : res.hex.slice();
       return loadImg(rec.img).then(function (src) {
-        setup({ id: id, name: meta.name || 'Puzzle', created: meta.created || Date.now(), orig: null, src: src }, res, rec.settings || DEF,
+        var fm = rec.fm ? { w: rec.w, h: rec.h, m: PBN.decodeIdx(unb64(rec.fm), rec.w * rec.h) } : null;
+        setup({ id: id, name: meta.name || 'Puzzle', created: meta.created || Date.now(), orig: null, src: src, focus: fm }, res, rec.settings || DEF,
           { colors: colors, base: res.hex.slice(), seed: rec.seed, overrides: st.ov, filled: filled, sel: st.sel, style: st.style || 'flat', styleK: st.sk });
         S = Object.assign({}, DEF, rec.settings || {}); settingsToControls(S); pending = false; applyBtn.hidden = true;
         seedBump = (rec.seed || 1) - 1;
@@ -1220,6 +1355,7 @@
   // a handle for tests and the console
   window.Pinax = { version: VERSION, get puzzle() { return P; }, get view() { return view; }, get history() { return H; }, tap: tap, toImage: toImage, regionAt: regionAt,
     selectColor: selectColor, undo: undo, redo: redo, openPuzzle: openPuzzle, deletePuzzle: deletePuzzle, newPuzzle: newPuzzle, loadSample: loadSample,
-    applySettings: applySettings, openGuide: openGuide, setStyle: setStyle, zoomStep: zoomStep, showStyleSheet: showStyleSheet, exportArt: exportArt, renderTo: renderTo, setRegionNumber: setRegionNumber, giveHint: giveHint, fitView: fitView, zoomAt: zoomAt,
+    applySettings: applySettings, openGuide: openGuide,
+    focusStart: focusStart, focusDone: focusDone, focusCancel: focusCancel, focusUndo: focusUndo, focusApply: focusApply, focusState: function () { return FM; }, setStyle: setStyle, zoomStep: zoomStep, showStyleSheet: showStyleSheet, exportArt: exportArt, renderTo: renderTo, setRegionNumber: setRegionNumber, giveHint: giveHint, fitView: fitView, zoomAt: zoomAt,
     setColor: function (i, hex) { P.colors[i] = hex; renderPalList(); afterColors(); }, saveState: saveState, saveHeavy: saveHeavy, draw: draw, kit: function () { return kit; } };
 })();

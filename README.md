@@ -4,7 +4,7 @@
 
 Unlike most paint-by-numbers apps, **you choose every colour**: change any palette colour and every region with that number follows, give a single region a different number, lock the palette, or start from a preset palette.
 
-Version 1.2.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
+Version 1.3.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
 
 ## Using it
 
@@ -18,13 +18,14 @@ New to it? Press **Guide** at the top (or G) for a short how-to and what each bu
    - Tools on the view: zoom out/in, fit, swipe to fill, highlight every region of this number, hint, undo/redo, numbers on/off, the original picture faintly underneath, finished-colour preview, full view.
 3. **Colours** (Palette): tap a colour to change it, live. *Colours come from* the picture, a **locked** palette (keeps your colours when you re-make the puzzle) or a preset (Classic paints, Pastels, Earth tones, Vivid, Portrait, Greys). *Re-generate palette* tries a fresh mix from the picture.
 4. **Paint style** (Paint): how painted regions look: Flat, Watercolour, Oil paint, Coloured pencil, Marker, Pointillism or Stained glass, with a texture-strength slider. *See all styles* shows them side by side on your picture. Each puzzle keeps its own style, and saved images use it.
-5. **Regions**: smallest region size, merge thin slivers, outline darkness, number size.
-6. **Puzzles**: progress saves automatically. Open or delete saved puzzles here.
-7. **Export** (top bar): the artwork as PNG/JPG/WebP at any size, a **printable template** (outlines, numbers and a colour key), or the finished colours. Files are named `Pinax YYMMDDHHmm.png`.
+5. **Focus areas** (Focus): for faces and skin. *Mark focus areas*, paint over the faces (brush and eraser, two fingers or Shift+drag to move, Enter or *Done* when finished), and the puzzle is made again. Inside a focus area the picture is smoothed harder, it gets its own colours (*Colours for focus areas*, 2–16) picked from just those pixels, and pixels match colours by lightness first, so a face becomes gentle steps of light and shadow instead of pink and orange blotches. Focus areas are saved with the puzzle.
+6. **Regions**: smallest region size, merge thin slivers, outline darkness, number size.
+7. **Puzzles**: progress saves automatically. Open or delete saved puzzles here.
+8. **Export** (top bar): the artwork as PNG/JPG/WebP at any size, a **printable template** (outlines, numbers and a colour key), or the finished colours. Files are named `Pinax YYMMDDHHmm.png`.
 
 *Confirm changes before applying* (Picture) is on by default. With it on, settings that re-make the puzzle wait for **Apply** (or Enter). Re-making a puzzle clears its painting, and Pinax asks first.
 
-Keys: ← → colour · H highlight · I hint · N numbers · O original · P preview · + − zoom · 0 fit · S swipe to fill · G guide · Ctrl/⌘Z undo · E export · ? help.
+Keys: ← → colour · H highlight · I hint · N numbers · O original · P preview · + − zoom · 0 fit · S swipe to fill · F focus areas · G guide · Ctrl/⌘Z undo · E export · ? help.
 
 ## How it works
 
@@ -32,7 +33,7 @@ Keys: ← → colour · H highlight · I hint · N numbers · O original · P pr
 
 1. Downscale to the working size (default 900 px on the long side).
 2. Optional edge-preserving smoothing (bilateral filter, 0–3 passes), then a 3×3 majority filter for specks.
-3. k-means++ in CIE Lab on up to 40 000 samples (seeded, so results repeat), then every pixel snaps to its nearest palette colour.
+3. k-means++ in CIE Lab on up to 40 000 samples (seeded, so results repeat), 4–64 colours, then every pixel snaps to its nearest palette colour. With focus areas: a wide, tight-range bilateral smooths inside them (feathered at the edge); the palette is split, some colours from the focus pixels and the rest from everything else (a focus colour almost equal to another is dropped); outside pixels use only the outside colours, focus pixels use all of them with hue differences counting about a third as much as lightness.
 4. Regions are 4-connected components. Every region under the minimum size, or only 1–2 px wide, merges into the touching region with the closest colour. The pass repeats until nothing changes. A merge always joins a connected region to a neighbour, and the final labels come from a fresh connected-components pass, so no region can be split.
 5. Each number sits at the region's pole of inaccessibility: the deepest point from an exact Euclidean distance transform, centred among near-ties. Its size fits that inscribed circle. Numbers too small to read at the current zoom are hidden, and they appear as you zoom in. Every region has one and is always tappable.
 6. Outlines render at 2× (Scale2x rounds diagonal stair-steps) and are drawn down for anti-aliasing. Close up, they switch to thin vector edges.
@@ -75,6 +76,7 @@ node test/app.test.js /path/to/snicker02.github.io
 
 ## Changelog
 
+- **1.3.0**: **Focus areas**: paint over faces (or anything) to give them smooth, natural shading: their own colours, matched by light and shadow, and extra smoothing. Up to **64 colours** (was 40).
 - **1.2.0**: a **Guide** button at the top (also on the welcome screen, and the G key) with simple how-to-play steps and a legend of the picture's buttons.
 - **1.1.0**: paint styles (watercolour, oil paint, coloured pencil, marker, pointillism, stained glass) with a strength slider and a side-by-side chooser, kept per puzzle and used in exports. Zoom in/out buttons (and + − keys). Swipe to fill: drag across regions to paint them, undone in one step.
 - **1.0.1**: the colour bar under the picture scrolls with a mouse: the wheel scrolls it sideways, you can drag it, and ‹ › buttons appear at an end with more colours past it (the edges fade too).

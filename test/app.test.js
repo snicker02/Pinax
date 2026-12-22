@@ -268,6 +268,42 @@ function dump(w) { const o = {}; for (let i = 0; i < w.localStorage.length; i++)
   assert(Math.min(...W2.Pinax.puzzle.res.sizes) >= 200, 'bigger minimum region applied');
   console.log(`  ok confirm + apply: ${before} -> ${W2.Pinax.puzzle.res.count} regions with minimum 200 px`);
 
+  // 13. focus areas: brush on, paint an oval of strokes, undo one, two fingers don't paint, Done makes the puzzle again
+  { const d2 = A.d, W3 = W2, cv3 = d2.getElementById('cv'), Pz = W3.Pinax;
+    assert.strictEqual(d2.getElementById('sColors').max, '64', 'up to 64 colours');
+    W3.Pinax.fitView(false); await sleep(50);
+    d2.getElementById('bFocus').click();
+    assert(Pz.focusState().on && !d2.getElementById('focusBar').hidden && d2.body.classList.contains('pnx-focusing'), 'focus mode on');
+    const v = Pz.view, Q2 = Pz.puzzle, cx = Q2.w / 2 * v.s + v.tx, cy = Q2.h / 2 * v.s + v.ty;
+    const stroke = (id, pts) => { ptr(W3, cv3, 'pointerdown', pts[0][0], pts[0][1], id); pts.slice(1).forEach(p => ptr(W3, cv3, 'pointermove', p[0], p[1], id)); ptr(W3, cv3, 'pointerup', pts[pts.length - 1][0], pts[pts.length - 1][1], id); };
+    const sz = d2.getElementById('fmSize'); sz.value = 60; sz.dispatchEvent(new W3.Event('input'));
+    const share = () => { const m = Pz.focusState().m; let c = 0; for (let i = 0; i < m.length; i++) c += m[i]; return c / m.length; };
+    for (let k = -2; k <= 2; k++) stroke(40 + k, Array.from({ length: 12 }, (_, i) => [cx - 120 + i * 20, cy + k * 25]));
+    const s1 = share(); assert(s1 > 0.01, 'brush paints focus (' + s1 + ')');
+    stroke(50, [[cx + 200, cy - 150], [cx + 260, cy - 150]]); const s2 = share(); assert(s2 > s1);
+    d2.getElementById('fmUndo').click(); assert.strictEqual(share(), s1, 'undo takes back a stroke');
+    d2.getElementById('fmErase').click(); stroke(51, [[cx - 120, cy], [cx - 80, cy]]); assert(share() < s1, 'eraser removes'); d2.getElementById('fmUndo').click(); d2.getElementById('fmBrush').click();
+    ptr(W3, cv3, 'pointerdown', 20, 20, 61); ptr(W3, cv3, 'pointerdown', 120, 20, 62);
+    for (let j = 1; j <= 4; j++) { ptr(W3, cv3, 'pointermove', 20 + j * 8, 20, 61); ptr(W3, cv3, 'pointermove', 120 + j * 8, 20, 62); }
+    ptr(W3, cv3, 'pointerup', 52, 20, 61); ptr(W3, cv3, 'pointerup', 152, 20, 62);
+    assert.strictEqual(share(), s1, 'two fingers move the picture, they do not paint');
+    const regionsBefore = Q2.res.count; W3.confirm = () => true;
+    d2.getElementById('fmDone').click();
+    assert(!Pz.focusState().on && d2.getElementById('focusBar').hidden, 'focus mode off');
+    await until(() => Pz.puzzle !== Q2 && d2.getElementById('busy').hidden, 30000, 'puzzle with focus areas');
+    const Q3 = Pz.puzzle; assert(Q3.focus && Q3.focus.w === Q3.w, 'focus areas kept with the puzzle');
+    assert(/cover \d+%/.test(d2.getElementById('focusInfo').textContent));
+    await sleep(300);
+    const rec = JSON.parse(W3.localStorage.getItem('Pinax.p.' + Q3.id)); assert(rec.fm, 'focus areas saved');
+    await Pz.openPuzzle(Q3.id); assert(Pz.puzzle.focus && Pz.puzzle.focus.m.length === Q3.w * Q3.h, 'focus areas restored'); const P3open = Pz.puzzle;
+    // Cancel leaves everything as it was; then remove them
+    d2.getElementById('bFocus').click(); stroke(70, [[cx, cy - 100], [cx + 60, cy - 100]]); d2.getElementById('fmCancel').click();
+    assert(!Pz.focusState().on && Pz.puzzle === P3open, 'Cancel changes nothing');
+    const P4 = Pz.puzzle; d2.getElementById('bFocusClear').click();
+    await until(() => Pz.puzzle !== P4 && d2.getElementById('busy').hidden, 30000, 'puzzle without focus areas');
+    assert(!Pz.puzzle.focus, 'focus areas removed');
+    console.log(`  ok focus areas: brush ${(s1 * 100).toFixed(1)}%, undo, eraser, two-finger pan, Done -> ${regionsBefore} -> ${Q3.res.count} regions, saved + reopened, removed`); }
+
   const errs = A.errors.filter(e => !/Could not load|kit not reachable|gc\.zgo/.test(e));
   assert.deepStrictEqual(errs, [], 'console errors');
   console.log('app: all checks passed');
