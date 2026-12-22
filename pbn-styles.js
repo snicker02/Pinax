@@ -178,6 +178,6 @@
     return out;
   }
 
-  var API = { list: LIST, make: make, shade: shade, version: '1.3.0' };
+  var API = { list: LIST, make: make, shade: shade, version: '1.4.0' };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PBNStyles = API;
 })(typeof self !== 'undefined' ? self : this);
