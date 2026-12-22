@@ -40,6 +40,7 @@ function check(name, res, minSize) {
   const cases = [
     ['high-res photo', downscale(photo(), 900), { smooth: 1, colors: 16, minSize: 60 }],
     ['photo, 40 colours, no smoothing', downscale(photo(), 900), { smooth: 0, colors: 40, minSize: 30 }],
+    ['photo, 64 colours', downscale(photo(), 900), { smooth: 1, colors: 64, minSize: 30 }],
     ['flat illustration', downscale(flat(), 900), { smooth: 1, colors: 12, minSize: 60 }],
     ['low-contrast', downscale(lowContrast(), 900), { smooth: 2, colors: 16, minSize: 60 }],
     ['preset palette', downscale(flat(), 600), { smooth: 1, colors: 8, minSize: 60, mode: 'preset', preset: ['#000000', '#ffffff', '#ff0000', '#00aa00', '#0000ff', '#ffff00', '#8b4513', '#87ceeb', '#ff69b4', '#808080'] }],
@@ -55,6 +56,27 @@ function check(name, res, minSize) {
       assert.strictEqual(again.k, res.k); check('locked palette re-run', again, 120);
     }
   }
+  // focus areas: an oval in the middle of the photo gets its own colours, used only there, and calmer regions
+  { const cv = downscale(photo(), 900), w = cv.width, h = cv.height, img = cv.getContext('2d').getImageData(0, 0, w, h), focus = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (((x - w / 2) / (w * 0.22)) ** 2 + ((y - h / 2) / (h * 0.3)) ** 2 < 1) focus[y * w + x] = 1;
+    const base = await PBN.run(img, { seed: 1, smooth: 2, colors: 16, minSize: 60 }), stages = [];
+    const t = Date.now(), res = await PBN.run(img, { seed: 1, smooth: 2, colors: 16, minSize: 60, focus, focusColors: 6 }, s => stages.push(s));
+    check('photo with a focus area', res, 60);
+    assert(res.k <= 16, 'focus areas keep the colour count');
+    assert(stages.includes('Smoothing the focus areas'));
+    const inUse = new Set(), outUse = new Set();
+    for (let p = 0; p < w * h; p++) (focus[p] ? inUse : outUse).add(res.idx[p]);
+    const only = [...inUse].filter(c => !outUse.has(c));
+    assert(only.length >= 2, 'the focus area has colours of its own (' + only.length + ')');
+    const regionsIn = r => { const s = new Set(); for (let p = 0; p < w * h; p++) if (focus[p]) s.add(r.labels[p]); return s.size; };
+    const nIn = regionsIn(res), nBase = regionsIn(base);
+    assert(nIn < nBase, `focus area is calmer: ${nIn} regions vs ${nBase}`);
+    console.log(`     ${Date.now() - t} ms; focus area: ${only.length} colours of its own, ${nIn} regions inside vs ${nBase} without focus`);
+    const locked = await PBN.run(img, { seed: 1, smooth: 2, minSize: 60, mode: 'locked', lockedLab: res.lab, focus });
+    assert.strictEqual(locked.k, res.k); check('locked re-run with a focus area', locked, 60);
+    const tiny = new Uint8Array(w * h); tiny[5] = 1;
+    const same = await PBN.run(img, { seed: 1, smooth: 2, colors: 16, minSize: 60, focus: tiny });
+    assert.deepStrictEqual(same.hex, base.hex, 'a focus area of a few pixels is ignored'); }
   // determinism: same input, same regions (saved progress depends on the stored map, but this keeps re-generation stable)
   const cv = downscale(flat(), 400), img = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
   const a = await PBN.run(img, { seed: 5 }), b = await PBN.run(img, { seed: 5 });

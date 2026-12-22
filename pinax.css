@@ -196,3 +196,19 @@ body.pnx-nokit .pnx-sec { border-bottom: 1px solid var(--pnx-line); padding-bott
 .pnx-guidebtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
 .pnx-link { background: none; border: 0; padding: 4px; color: var(--pnx-accent); font: inherit; text-decoration: underline; cursor: pointer; }
 @media (max-width: 600px) { .pnx-guidebtn span { display: none; } }
+
+/* focus areas: the brush bar replaces the tools and the colour bar while marking */
+body.pnx-focusing #topbar, body.pnx-focusing #pbarWrap { display: none !important; }
+body.pnx-focusing #cv { cursor: none; }
+.pnx-focusbar { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 5; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border-radius: 14px; background: var(--pnx-glass); border: 1px solid var(--pnx-line); box-sizing: border-box; }
+.pnx-focusbar[hidden] { display: none; }
+.pnx-fbt { font-size: 14px; margin-right: 4px; }
+.pnx-fbend { margin-left: auto; display: inline-flex; gap: 6px; }
+.pnx-fbtn { min-height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--pnx-line); background: var(--pnx-raised); color: var(--pnx-text); cursor: pointer; font: 600 14px system-ui, sans-serif; }
+.pnx-fbtn:disabled { opacity: 0.4; cursor: default; }
+.pnx-fbgo { background: var(--pnx-accent); color: var(--pnx-ink); border-color: transparent; }
+.pnx-fmsize { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--pnx-dim); }
+.pnx-fmsize input { width: 110px; }
+.pnx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (pointer: coarse) { .pnx-fbtn { min-height: 44px; } .pnx-focusbar .pnx-tool { width: 44px; height: 44px; } }
+@media (max-width: 520px) { .pnx-fbt, #fmSizeV { display: none; } .pnx-fmsize input { width: 76px; } .pnx-fbtn { padding: 0 11px; } }

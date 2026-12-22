@@ -5,8 +5,11 @@
  *
  *   PBN.run(imageData, opts, onStage) -> Promise<result>     the whole pipeline
  *   PBN.build(idx, w, h)                                     regions + label points from a palette-index map
- *   opts: { smooth 0..3, colors 4..40, minSize, thin, seed, mode: 'image' | 'locked' | 'preset',
- *           lockedLab: Float32Array(k*3), preset: ['#rrggbb', ...] }
+ *   opts: { smooth 0..3, colors 4..64, minSize, thin, seed, mode: 'image' | 'locked' | 'preset',
+ *           lockedLab: Float32Array(k*3), preset: ['#rrggbb', ...],
+ *           focus: Uint8Array(w*h) 1 = focus area (faces...), focusColors: palette colours kept for it }
+ *   In a focus area the picture is smoothed harder, it gets its own colours picked from its own pixels,
+ *   and pixels match colours by lightness first, so shading reads as gentle steps, not hue blotches.
  *   result: { w, h, idx, k, lab (k*3 base Lab), hex[k], labels, count, regColor, sizes, offsets, pixels,
  *             bbox, poleX, poleY, poleR, font }
  */
@@ -328,15 +331,83 @@
     return out;
   }
 
+  /* ---------------- focus areas ---------------- */
+  // a soft-edged copy of the mask (box blur), so the extra smoothing fades in at the edge
+  function feather(mask, w, h, R) {
+    var n = w * h, ii = new Float64Array((w + 1) * (h + 1)), out = new Float32Array(n);
+    for (var y = 0; y < h; y++) { var s = 0; for (var x = 0; x < w; x++) { s += mask[y * w + x] ? 1 : 0; ii[(y + 1) * (w + 1) + x + 1] = ii[y * (w + 1) + x + 1] + s; } }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+      out[y * w + x] = (ii[y1 * (w + 1) + x1] - ii[y0 * (w + 1) + x1] - ii[y1 * (w + 1) + x0] + ii[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+    }
+    return out;
+  }
+  // wide, tight-range bilateral inside the focus area: wipes skin texture and specks, keeps shading and features
+  function focusSmooth(data, w, h, soft, passes) {
+    var R = 5, side = 2 * R + 1, sigS = 3.5, sigR = 11, ws = new Float32Array(side * side);
+    for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) ws[(dy + R) * side + dx + R] = Math.exp(-(dx * dx + dy * dy) / (2 * sigS * sigS));
+    var lut = new Float32Array((3 * 255 * 255 >> 2) + 1);
+    for (var q = 0; q < lut.length; q++) lut[q] = Math.exp(-(q * 4) / (6 * sigR * sigR));
+    var src = new Uint8ClampedArray(data);
+    for (var pass = 0; pass < passes; pass++) {
+      var dst = new Uint8ClampedArray(src);
+      for (var y = 0; y < h; y++) {
+        var y0 = Math.max(0, y - R), y1 = Math.min(h - 1, y + R);
+        for (var x = 0; x < w; x++) {
+          var a = soft[y * w + x]; if (a <= 0) continue;
+          var o = (y * w + x) * 4, r0 = src[o], g0 = src[o + 1], b0 = src[o + 2];
+          var x0 = Math.max(0, x - R), x1 = Math.min(w - 1, x + R), sr = 0, sg = 0, sb = 0, sw = 0;
+          for (var yy = y0; yy <= y1; yy++) {
+            var wrow = (yy - y + R) * side + R - x, base = yy * w;
+            for (var xx = x0; xx <= x1; xx++) {
+              var p = (base + xx) * 4, dr = src[p] - r0, dg = src[p + 1] - g0, db = src[p + 2] - b0;
+              var wt = ws[wrow + xx] * lut[(dr * dr + dg * dg + db * db) >> 2];
+              sr += src[p] * wt; sg += src[p + 1] * wt; sb += src[p + 2] * wt; sw += wt;
+            }
+          }
+          dst[o] = r0 + (sr / sw - r0) * a; dst[o + 1] = g0 + (sg / sw - g0) * a; dst[o + 2] = b0 + (sb / sw - b0) * a;
+        }
+      }
+      src = dst;
+    }
+    return src;
+  }
+  function pickLab(lab, list) {
+    var a = new Float32Array(list.length * 3);
+    for (var i = 0; i < list.length; i++) { var p = list[i] * 3; a[i * 3] = lab[p]; a[i * 3 + 1] = lab[p + 1]; a[i * 3 + 2] = lab[p + 2]; }
+    return a;
+  }
+  // nearest colour; outside the focus area only the first kOut colours, inside all of them, lightness first
+  function nearestFocus(lab, n, C, focus, kOut, hueW) {
+    var k = C.length / 3, idx = new Uint8Array(n);
+    for (var p = 0; p < n; p++) {
+      var f = focus[p], kk = f ? k : kOut, hw = f ? hueW : 1, o = p * 3, best = 0, bd = Infinity;
+      for (var c = 0; c < kk; c++) {
+        var dl = lab[o] - C[c * 3], da = lab[o + 1] - C[c * 3 + 1], db = lab[o + 2] - C[c * 3 + 2], e = dl * dl + hw * (da * da + db * db);
+        if (e < bd) { bd = e; best = c; }
+      }
+      idx[p] = best;
+    }
+    return idx;
+  }
+
   /* ---------------- whole pipeline ---------------- */
   function run(img, opts, onStage) {
     opts = opts || {};
     var w = img.width, h = img.height, n = w * h, data = img.data, st = onStage || function () {}, out = {};
-    var mode = opts.mode || 'image', K = Math.max(2, Math.min(40, opts.colors | 0 || 16)), smooth = opts.smooth | 0;
-    var lab, C, idx;
+    var mode = opts.mode || 'image', K = Math.max(2, Math.min(64, opts.colors | 0 || 16)), smooth = opts.smooth | 0;
+    var lab, C, idx, focus = null, inF = null, kOut = 0;
+    if (opts.focus && opts.focus.length === n) {
+      inF = []; for (var q = 0; q < n; q++) if (opts.focus[q]) inF.push(q);
+      if (inF.length >= 64) focus = opts.focus; else inF = null;
+    }
     return Promise.resolve()
       .then(function () { return st('Smoothing'); })
-      .then(function () { if (smooth > 0) data = bilateral(data, w, h, smooth); return st('Converting to Lab colour'); })
+      .then(function () {
+        if (smooth > 0) data = bilateral(data, w, h, smooth);
+        if (focus) { st('Smoothing the focus areas'); data = focusSmooth(data, w, h, feather(focus, w, h, 3), 2 + (smooth >= 2 ? 1 : 0)); }
+        return st('Converting to Lab colour');
+      })
       .then(function () { lab = toLab(data, n); return st('Finding the palette'); })
       .then(function () {
         if (mode === 'locked' && opts.lockedLab && opts.lockedLab.length >= 3) C = new Float32Array(opts.lockedLab);
@@ -354,11 +425,26 @@
             C = new Float32Array(pick.length * 3);
             pick.forEach(function (j, i) { C[i * 3] = P[j * 3]; C[i * 3 + 1] = P[j * 3 + 1]; C[i * 3 + 2] = P[j * 3 + 2]; });
           }
+        } else if (focus) {
+          // the focus area gets its own colours from its own pixels; the rest of the picture shares the others
+          var F = Math.max(2, Math.min(K - 2, opts.focusColors | 0 || 6)), outF = [];
+          for (var p = 0, j = 0; p < n; p++) { if (j < inF.length && inF[j] === p) j++; else outF.push(p); }
+          if (outF.length < 64) F = K;
+          var Cin = kmeans(pickLab(lab, inF), inF.length, F, opts.seed || 1);
+          var Cout = F < K ? kmeans(pickLab(lab, outF), outF.length, K - F, opts.seed || 1) : new Float32Array(0);
+          // a focus colour almost the same as one of the others is left out: the area can use that one
+          var keep = [];
+          for (var a = 0; a < Cin.length / 3; a++) {
+            var near = false; for (var b = 0; b < Cout.length / 3; b++) if (d2(Cin, a * 3, Cout, b * 3) < 16) { near = true; break; }
+            if (!near) keep.push(Cin[a * 3], Cin[a * 3 + 1], Cin[a * 3 + 2]);
+          }
+          C = new Float32Array(Cout.length + keep.length); C.set(Cout); C.set(keep, Cout.length); kOut = Cout.length ? Cout.length / 3 : C.length / 3;
         } else C = kmeans(lab, n, K, opts.seed || 1);
+        if (focus && !kOut) kOut = C.length / 3;   // locked / preset palettes: every colour everywhere, still lightness first inside
         return st('Snapping pixels to the palette');
       })
       .then(function () {
-        idx = nearest(lab, n, C); lab = null;
+        idx = focus ? nearestFocus(lab, n, C, focus, kOut, 0.35) : nearest(lab, n, C); lab = null;
         var k = C.length / 3;
         if (smooth >= 1) idx = modeFilter(idx, w, h, k);
         if (smooth >= 3) idx = modeFilter(idx, w, h, k);
@@ -429,8 +515,8 @@
     return idx;
   }
 
-  var PBN = { version: '1.2.0', run: run, build: build, fonts: fonts, components: components, cleanup: cleanup, kmeans: kmeans,
-    nearest: nearest, bilateral: bilateral, toLab: toLab, modeFilter: modeFilter, renumber: renumber, distanceToEdges: distanceToEdges,
+  var PBN = { version: '1.3.0', run: run, build: build, fonts: fonts, components: components, cleanup: cleanup, kmeans: kmeans,
+    nearest: nearest, nearestFocus: nearestFocus, focusSmooth: focusSmooth, feather: feather, bilateral: bilateral, toLab: toLab, modeFilter: modeFilter, renumber: renumber, distanceToEdges: distanceToEdges,
     labelFont: labelFont, scale2x: scale2x, edgeMask: edgeMask, encodeIdx: encodeIdx, decodeIdx: decodeIdx,
     rgb2lab: rgb2lab, lab2rgb: lab2rgb, hex2rgb: hex2rgb, rgb2hex: rgb2hex, hex2lab: hex2lab, lab2hex: lab2hex, mulberry32: mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = PBN; else root.PBN = PBN;
