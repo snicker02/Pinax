@@ -93,7 +93,7 @@ body.pnx [hidden] { display: none !important; }
 .pnx-sec .row .val { flex: 0 0 4.2em; text-align: right; color: var(--pnx-dim); font-variant-numeric: tabular-nums; }
 .pnx-sec select { flex: 1; min-height: 30px; background: var(--pnx-raised); color: var(--pnx-text); border: 1px solid var(--pnx-line); border-radius: 7px; }
 .pnx-btnrow { flex-wrap: wrap; }
-.pnx-sec button, .pnx-btnrow button { min-height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--pnx-line); background: var(--pnx-raised); color: var(--pnx-text); cursor: pointer; font: 500 12.5px system-ui, sans-serif; }
+.pnx-sec button:not(.sk-star):not(.sk-ib), .pnx-btnrow button { min-height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--pnx-line); background: var(--pnx-raised); color: var(--pnx-text); cursor: pointer; font: 500 12.5px system-ui, sans-serif; }
 .pnx-sec button:hover { border-color: var(--pnx-accent); }
 .pnx-note { font-size: 11.5px; color: var(--pnx-dim); margin: 6px 0; line-height: 1.4; grid-column: 1 / -1; }
 .pnx-credit { grid-column: 1 / -1; }
@@ -164,7 +164,7 @@ body.pnx-nokit .pnx-sec { border-bottom: 1px solid var(--pnx-line); padding-bott
   .pnx-tool { width: 42px; height: 40px; }
   .pnx-sec input[type=range] { height: 28px; }
   .pnx-sec input[type=checkbox] { width: 20px; height: 20px; }
-  .pnx-sec button, .pnx-btnrow button, .pnx-sec select { min-height: 40px; }
+  .pnx-sec button:not(.sk-star):not(.sk-ib), .pnx-btnrow button, .pnx-sec select { min-height: 40px; }
 }
 @media (max-width: 420px) {
   .pnx-sw { width: 46px; height: 46px; }
@@ -212,3 +212,36 @@ body.pnx-focusing #cv { cursor: none; }
 .pnx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (pointer: coarse) { .pnx-fbtn { min-height: 44px; } .pnx-focusbar .pnx-tool { width: 44px; height: 44px; } }
 @media (max-width: 520px) { .pnx-fbt, #fmSizeV { display: none; } .pnx-fmsize input { width: 76px; } .pnx-fbtn { padding: 0 11px; } }
+
+/* Easy / Medium / Detailed, on the picture */
+.pnx-detail { flex: 0 0 auto; display: flex; gap: 2px; height: 40px; padding: 3px; border-radius: 10px; background: var(--pnx-glass); border: 1px solid var(--pnx-line); box-sizing: border-box; }
+.pnx-detail button { padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--pnx-dim); font: 600 13px system-ui, sans-serif; cursor: pointer; }
+.pnx-detail button:hover { color: var(--pnx-text); }
+.pnx-detail button.on { background: var(--pnx-accent); color: var(--pnx-ink); }
+.pnx-top .pnx-tools { flex: 0 1 auto; min-width: 0; }
+/* Simple: a few tools with their names */
+.pnx-tl { display: none; font: 600 13px system-ui, sans-serif; white-space: nowrap; }
+.pnx-less, .pnx-setups { display: none; }
+body.sk-simple .pnx-more { display: none; }
+body.sk-simple .pnx-less { display: inline; }
+body.sk-simple .pnx-setups { display: block; font-size: 13px; line-height: 1.45; margin: 16px 0 0; }
+body.sk-simple #tFit:not(.zoomed) { display: none; }
+@media (min-width: 761px) {
+  body.sk-simple .pnx-tools .pnx-tool { width: auto; display: flex; align-items: center; gap: 7px; padding: 0 12px; }
+  body.sk-simple .pnx-tl { display: inline; }
+}
+@media (max-width: 420px) {
+  .pnx-top { gap: 4px; }
+  .pnx-prog { min-width: 48px; padding: 0 5px; }
+  .pnx-detail button { padding: 0 7px; font-size: 12.5px; }
+}
+/* change a color from the bar */
+.pnx-swrow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.pnx-swmore { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.pnx-swmore input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pnx-swnow { width: 20px; height: 20px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+body.pnx .pnx-big:not(.pnx-alt) { color: var(--pnx-ink); }
+body.sk .sk-toast { bottom: 88px; }            /* messages sit above the color bar, not on it */
+body.sk.tabbed:not(.sk-nosecs) .sk-toast { bottom: 22px; }
+/* Full on a phone: the tools need the room, and the sliders behind these three are all there */
+@media (max-width: 600px) { body.sk:not(.sk-simple):not(.sk-mysetup) .pnx-detail { display: none; } }
