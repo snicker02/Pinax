@@ -48,6 +48,7 @@ async function open(storage, label) {
   await new Promise(r => w.addEventListener('load', r));
   await sleep(50);
   assert(w.Pinax, label + ': app did not start (' + errors.join('; ') + ')');
+  if (w.Pinax.kit() && !(storage && storage.keepLevel)) w.Pinax.kit().setLevel('full');   // most checks use every tool
   return { dom, w, d: w.document, downloads, errors };
 }
 async function until(fn, ms = 20000, what = 'condition') {
@@ -64,11 +65,51 @@ function screenOf(w, r) { const P = w.Pinax.puzzle, v = w.Pinax.view; return [P.
 function tapAt(w, x, y, id = 1) { const cv = w.document.getElementById('cv'); ptr(w, cv, 'pointerdown', x, y, id); ptr(w, cv, 'pointerup', x, y, id); }
 function dump(w) { const o = {}; for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; }
 
+// Simple / My setup / Full, Easy / Medium / Detailed, and changing a color from the bar
+async function setups() {
+  const { w, d, downloads, errors } = await open({ keepLevel: '1' }, 'setups'), $ = id => d.getElementById(id), kit = w.Pinax.kit();
+  const seen = n => !n.closest('.sk-lv-off') && !n.closest('[hidden]');
+  assert.strictEqual(kit.level, 'simple', 'opens in Simple');
+  w.Pinax.loadSample(); await until(() => w.Pinax.puzzle && $('busy').hidden, 30000, 'the sample');
+  const tools = () => [...d.querySelectorAll('#tools .pnx-tool')].filter(seen).map(b => b.id).join();
+  assert.strictEqual(tools(), 'tFit,tHi,tUndo'); assert.strictEqual([...d.querySelectorAll('.sk-rail .sk-ri[title*="Shift"]')].filter(seen).length, 0, 'no sections in Simple');
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'n', bubbles: true })); assert($('tNum').classList.contains('on'), 'keys of hidden tools do nothing');
+  $('tHi').click(); assert($('tHi').classList.contains('on') && d.querySelector('.sk-lvnote').hidden, 'highlight works in Simple and is not reported as hidden'); $('tHi').click();
+  const n = {};
+  for (const l of ['easy', 'detailed', 'medium']) { d.querySelector(`#detail [data-d=${l}]`).click(); await until(() => w.Pinax.puzzle.settings.colors === { easy: 10, medium: 16, detailed: 30 }[l] && $('busy').hidden, 30000, l); n[l] = w.Pinax.puzzle.res.count; assert.strictEqual(d.querySelector('#detail .on').dataset.d, l); }
+  assert(n.easy < n.medium && n.medium < n.detailed, 'more shapes with more detail ' + JSON.stringify(n));
+  const P = () => w.Pinax.puzzle, sw = d.querySelectorAll('#pbar .pnx-sw')[2], was = P().colors[2];
+  ptr(w, sw, 'pointerdown', 5, 5); await sleep(560); ptr(w, sw, 'pointerup', 5, 5); sw.click();
+  assert(!$('swcol').hidden, 'hold a color opens the picker'); assert.notStrictEqual(P().sel, 2, 'holding does not select');
+  $('swcolGrid').children[4].click(); assert.notStrictEqual(P().colors[2], was); assert($('swcol').hidden);
+  ptr(w, sw, 'pointerdown', 5, 5); await sleep(560); ptr(w, sw, 'pointerup', 5, 5); $('swcolReset').click(); assert.strictEqual(P().colors[2], was, 'back to the first color');
+  const save = [...d.querySelectorAll('.sk-tb')].find(b => b.textContent.trim() === 'Save'); save.click(); await until(() => downloads.length === 1, 8000, 'Save');
+  assert(!d.querySelector('.sk-xp'), 'Save needs no panel');
+  // a hidden setting left on is reported and can be reset
+  kit.setLevel('full'); assert.strictEqual(tools().split(',').length, 12); $('tSwipe').click(); $('sLine').value = 0.3; $('sLine').dispatchEvent(new w.Event('input', { bubbles: true }));
+  kit.setLevel('simple'); const note = d.querySelector('.sk-lvnote'); assert(!note.hidden && /^2 /.test(note.textContent), 'reports 2: ' + note.textContent);
+  note.click(); [...d.querySelectorAll('.sk-mi')].find(b => /Reset/.test(b.textContent)).click(); assert(!$('cSwipe').checked && +$('sLine').value === 0.7 && note.hidden, 'reset');
+  // My setup starts as a copy of Simple and follows the ticks
+  d.querySelector('.sk-lv [data-lv=my]').click(); assert(d.querySelector('.sk-lvp'), 'the list opens the first time'); assert.strictEqual(tools(), 'tFit,tHi,tUndo');
+  const tick = k => d.querySelector(`.sk-lvp input[data-key="${k}"]`).click();
+  tick('sStyle'); tick('tool.swipe'); const inSetup = id => !$(id).closest('.sk-lv-off') && !$(id).closest('.sk-cell').classList.contains('sk-lv-off');
+  // a slider's own row is hidden by the kit, so ask its field
+  const field = id => d.querySelector(`[data-sk-key="a.${id}"]`);
+  assert(seen($('tSwipe')) && inSetup('sStyle') && field('sStyleK').classList.contains('sk-lv-off'));
+  tick('tool.swipe'); assert(!seen($('tSwipe')));
+  const keys = [...d.querySelectorAll('.sk-lvp input[data-key]')].map(i => i.dataset.key); assert.strictEqual(new Set(keys).size, keys.length, 'every item once');
+  const store = dump(w), B = await open(store, 'setups again'); assert.strictEqual(B.w.Pinax.kit().level, 'my', 'remembered'); assert(!B.d.getElementById('sStyle').closest('.sk-lv-off')); B.dom.window.close();
+  kit.setLevel('full'); assert.strictEqual(d.querySelectorAll('.sk-lv-off').length, 0, 'Full hides nothing');
+  assert.deepStrictEqual(errors.filter(e => !/gc\.zgo/.test(e)), []); w.close();
+  console.log(`  ok setups: Simple / My setup (${keys.length} items) / Full, detail ${n.easy} < ${n.medium} < ${n.detailed} shapes, hold to change a color, one-press Save, hidden-in-use reset`);
+}
+
 (async () => {
   let A = await open({}, 'first load');
   const { w, d } = A;
   console.log('  kit: ' + (d.body.classList.contains('sk') ? 'snicker-kit v' + w.SnickerKit.version : 'plain fallback layout'));
   assert(!d.getElementById('welcome').hidden, 'welcome shown on first run');
+  if (w.Pinax.kit()) await setups();
 
   // 1. make a puzzle from the built-in sample
   w.Pinax.loadSample();

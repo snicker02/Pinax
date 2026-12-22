@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var APP = 'Pinax', VERSION = '1.4.0', NS = 'Pinax.';
+  var APP = 'Pinax', VERSION = '1.5.0', NS = 'Pinax.';
   var PBN = window.PBN, STY = window.PBNStyles;
 
   var PRESETS = {
@@ -19,6 +19,13 @@
   var SMOOTH_NAMES = ['Off', 'Light', 'Medium', 'Strong'];
   var DEF = { size: 900, smooth: 1, colors: 16, palMode: 'image', minSize: 60, thin: true, focusColors: 8 };
   var DEFV = { line: 0.7, lab: 1, labMin: 7, num: true, under: false, underA: 0.3, prev: false, hi: false, anim: true, confirm: true, full: false, style: 'flat', styleK: 1, swipe: false, fmSize: 30, blend: 0.4 };
+
+  // Easy / Medium / Detailed: one choice that sets the four settings below
+  var DETAIL = {
+    easy: { size: 900, smooth: 2, colors: 10, minSize: 300, thin: true },
+    medium: { size: 900, smooth: 1, colors: 16, minSize: 60, thin: true },
+    detailed: { size: 900, smooth: 1, colors: 30, minSize: 25, thin: true }
+  };
 
   /* ---------------- small helpers ---------------- */
   function $(id) { return document.getElementById(id); }
@@ -68,10 +75,10 @@
 
   // the guide: a legend of the view's buttons, built from the buttons themselves so it always matches
   function openGuide() {
-    var lg = $('guideLegend');
-    if (!lg.firstChild) {
+    var lg = $('guideLegend'); lg.innerHTML = '';
+    {
       ['tZoomOut', 'tZoomIn', 'tFit', 'tSwipe', 'tHi', 'tHint', 'tUndo', 'tNum', 'tUnder', 'tPrev', 'tFull'].forEach(function (id) {
-        var b = $(id); if (!b) return;
+        var b = $(id); if (!b || b.classList.contains('sk-lv-off')) return;
         var row = document.createElement('div'); row.className = 'pnx-lg';
         var ic = document.createElement('span'); ic.className = 'pnx-lgi'; ic.appendChild(b.querySelector('svg').cloneNode(true));
         var tx = document.createElement('span'); tx.textContent = b.title.replace(/\s*\([^)]*\)\s*$/, '');
@@ -88,7 +95,7 @@
       try {
         kit = SnickerKit.create({
           app: APP, version: VERSION, viewer: $('viewer'),
-          about: 'Turn any picture into a paint-by-numbers puzzle. Pick a colour below the picture and tap the regions with its number. Your puzzles are saved on this device.',
+          about: 'Turn any picture into a paint-by-numbers puzzle. Pick a color below the picture and tap the regions with its number. Your puzzles are saved on this device.',
           sections: [
             { id: 'picture', title: 'Picture', icon: 'camera', el: $('secImage') },
             { id: 'palette', title: 'Palette', icon: 'color', el: $('secPalette') },
@@ -100,16 +107,37 @@
           ],
           actions: { open: function () { $('fPick').click(); }, reset: function () { resetAll(); } },
           presets: false, presetFiles: false,
+          levels: {
+            simple: ['top.open', 'top.export', 'detail', 'tool.undo', 'tool.hi', 'tool.fit', 'guide'],
+            labels: { open: 'Choose picture', export: 'Save' },
+            save: function () { if (P) exportArt({ w: P.w * 2, h: P.h * 2, ext: 'png', mime: 'image/png' }, 'art'); else toast('Choose a picture first'); },
+            items: [
+              { id: 'detail', label: 'Easy, Medium, Detailed', tip: 'One choice for colors and shape size', els: [$('detail')] },
+              { id: 'tool.undo', label: 'Undo', els: [$('tUndo')] }, { id: 'tool.redo', label: 'Redo', els: [$('tRedo')] },
+              { id: 'tool.hint', label: 'Find what’s left', tip: 'Takes you to a shape you still need', els: [$('tHint')] },
+              { id: 'tool.hi', label: 'Highlight this color', tip: 'Lights up every shape you still need in the selected color', els: [$('tHi')] },
+              { id: 'tool.zoom', label: 'Zoom buttons', els: [$('tZoomOut'), $('tZoomIn')] }, { id: 'tool.fit', label: 'Whole picture', tip: 'Zoom back out to fit the view', els: [$('tFit')] },
+              { id: 'tool.swipe', label: 'Swipe to fill', tip: 'Drag across shapes to paint them', els: [$('tSwipe')] },
+              { id: 'tool.num', label: 'Numbers on / off', els: [$('tNum')] }, { id: 'tool.under', label: 'Original underneath', tip: 'Your picture shows faintly under the puzzle', els: [$('tUnder')] },
+              { id: 'tool.prev', label: 'Finished preview', tip: 'Shows the finished colors', els: [$('tPrev')] }, { id: 'tool.full', label: 'Full view', tip: 'Gives the picture the whole screen', els: [$('tFull')] },
+              { id: 'recolor', label: 'Hold a shape to change its number', els: [] },
+              { id: 'guide', label: 'Guide', group: 'Top bar', tip: 'How to play', els: [guideBtn] }
+            ],
+            same: { cSwipe: 'tool.swipe', cNum: 'tool.num', cUnder: 'tool.under', cPrev: 'tool.prev', cHi: 'tool.hi' },
+            ignore: ['sSize', 'sSmooth', 'sColors', 'sMin', 'cThin', 'cConfirm', 'cAnim'],   // the first five belong to Easy / Medium / Detailed
+            onReset: function () { applySettings(); },
+            onChange: function () { syncTools(); }
+          },
           history: { undo: undo, redo: redo, state: function () { return { undo: H.undo.length > 0, redo: H.redo.length > 0 }; } },
           export: {
             run: function (o) { exportArt(o, 'art'); },
             source: function () { return P ? [P.w * 2, P.h * 2] : [1800, 1200]; },
             aspect: function () { return P ? P.w / P.h : 1.5; },
             extra: [{ label: 'Printable template (PNG)', run: function (o) { exportArt(o, 'template'); } },
-                    { label: 'Finished colours', run: function (o) { exportArt(o, 'preview'); } }]
+                    { label: 'Finished colors', run: function (o) { exportArt(o, 'preview'); } }]
           },
-          keys: [['Tap / click', 'Paint the region with the selected colour'], ['Hold / right-click', 'Give a region another number'],
-            ['← →', 'Previous / next colour'], ['H · I', 'Highlight this number · Hint'], ['N · O · P', 'Numbers · Original underneath · Finished preview'], ['+ · − · 0', 'Zoom in · Zoom out · Fit the picture'], ['S', 'Swipe to fill on / off'], ['G', 'Guide: how to play'], ['F', 'Mark focus areas (B brush · E eraser · [ ] size · Enter done)'], ['Enter', 'Apply changed settings']]
+          keys: [['Tap / click', 'Paint the region with the selected color'], ['Hold / right-click', 'Give a region another number'],
+            ['← →', 'Previous / next color'], ['H · I', 'Highlight this color · Find what’s left'], ['N · O · P', 'Numbers · Original underneath · Finished preview'], ['+ · − · 0', 'Zoom in · Zoom out · Fit the picture'], ['S', 'Swipe to fill on / off'], ['G', 'Guide: how to play'], ['F', 'Mark focus areas (B brush · E eraser · [ ] size · Enter done)'], ['Enter', 'Apply changed settings']]
         });
         kit.addTop(guideBtn);
         kit.addTop(applyBtn);
@@ -130,6 +158,7 @@
     bar.appendChild(guideBtn); bar.appendChild(applyBtn);
     document.body.insertBefore(bar, document.body.firstChild);
   }
+  function shown(id) { return !kit || kit.itemShown(id); }   // is this tool part of the setup on screen?
   function toast(msg) {
     if (kit) return kit.toast(msg);
     var t = $('pnxToast');
@@ -152,6 +181,11 @@
     $('sFocusColsV').textContent = $('sFocusCols').value;
     $('sBlendV').textContent = +$('sBlend').value ? Math.round($('sBlend').value * 100) + '%' : 'Off';
     $('fmSizeV').textContent = $('fmSize').value + ' px';
+    var c = controlsToSettings();
+    $('detail').querySelectorAll('button').forEach(function (b) {
+      var d = DETAIL[b.dataset.d], on = Object.keys(d).every(function (k) { return c[k] === d[k]; });
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
     kitSync();
   }
   // snicker-kit redraws its own copy of a control on an input event inside the section; set from code, nothing fires, so nudge it
@@ -253,9 +287,14 @@
     };
     $('bResetCols').onclick = function () {
       if (!P) return;
-      P.colors = P.base.slice(); afterColors(); renderPalList(); toast('Colours back to the palette found in the picture');
+      P.colors = P.base.slice(); afterColors(); renderPalList(); toast('Colors back to the palette found in the picture');
     };
     $('bExpTpl').onclick = function () { if (P) exportArt({ w: P.w * 2, h: P.h * 2, ext: 'png', mime: 'image/png' }, 'template'); else toast('Load a picture first'); };
+    $('detail').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || busy) return;
+      settingsToControls(Object.assign(controlsToSettings(), DETAIL[b.dataset.d]));
+      if (P) applySettings(); else markPending();
+    });
     // tools on the view
     $('tFit').onclick = function () { fitView(true); };
     $('tZoomIn').onclick = function () { zoomStep(1.6); };
@@ -277,7 +316,7 @@
     $('recolor').addEventListener('pointerdown', function (e) { if (e.target === $('recolor')) closeRecolor(); });
     $('recolorReset').onclick = function () { var r = $('recolor')._r; if (r != null) setRegionNumber(r, P.origColor[r], true); closeRecolor(); };
     $('dSave').onclick = function () { exportArt({ w: P.w * 2, h: P.h * 2, ext: 'png', mime: 'image/png' }, 'art'); };
-    $('dLook').onclick = function () { $('done').hidden = true; setView('num', false); fitView(true); };
+    $('dLook').onclick = function () { $('done').hidden = true; fitView(true); };
     // Enter applies pending settings (not while typing or on a button)
     document.addEventListener('keydown', function (e) {
       var t = e.target, tag = t && t.tagName;
@@ -298,9 +337,11 @@
         if (!kit && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
         return;
       }
-      if (e.key === 'Escape') { if (!$('guide').hidden) closeGuide(); else if (!$('styles').hidden) $('styles').hidden = true; else if (!$('recolor').hidden) closeRecolor(); else if (!$('done').hidden) $('done').hidden = true; return; }
+      if (e.key === 'Escape') { if (!$('swcol').hidden) closeSwCol(); else if (!$('guide').hidden) closeGuide(); else if (!$('styles').hidden) $('styles').hidden = true; else if (!$('recolor').hidden) closeRecolor(); else if (!$('done').hidden) $('done').hidden = true; return; }
       if (!P) return;
       var k = e.key.toLowerCase();
+      var tool = { n: 'tool.num', o: 'tool.under', p: 'tool.prev', h: 'tool.hi', i: 'tool.hint', s: 'tool.swipe', f: 'focus.mark', g: 'guide' }[k];
+      if (tool && !shown(tool)) return;   // a key for something not on screen would only confuse
       if (k === 'n') setView('num', !V.num);
       else if (k === 'o') setView('under', !V.under);
       else if (k === 'p') setView('prev', !V.prev);
@@ -409,9 +450,9 @@
       var colors = (mode === 'locked' && prev.colors.length === res.k) ? prev.colors.slice() : res.hex.slice();
       setup(meta, res, s, { colors: colors, base: res.hex.slice(), seed: opts.seed });
       hideBusy(); generate.running = false;
-      $('regionInfo').textContent = res.count + ' regions, ' + res.k + ' colours, made in ' + ((now() - t0) / 1000).toFixed(1) + ' s.';
+      $('regionInfo').textContent = res.count + ' regions, ' + res.k + ' colors, made in ' + ((now() - t0) / 1000).toFixed(1) + ' s.';
       saveHeavy().then(function () { saveState(true); });
-      toast(res.count + ' regions · ' + res.k + ' colours');
+      toast(res.count + ' regions · ' + res.k + ' colors');
     }).catch(function (e) {
       console.error(e); hideBusy(); generate.running = false; toast('Could not make the puzzle: ' + (e && e.message || e));
     });
@@ -509,7 +550,7 @@
     ctx.lineWidth = 1.4 / s; ctx.lineCap = 'square'; ctx.strokeStyle = 'rgba(28,28,34,' + (V.prev ? V.line * 0.3 : V.line) + ')';
     ctx.stroke();
   }
-  // one painted pixel: the colour through the paint style (p is the pixel's index in the paint layer)
+  // one painted pixel: the color through the paint style (p is the pixel's index in the paint layer)
   var tmp3 = [0, 0, 0];
   function ink(d, o, p, c, F, k) {
     if (F === undefined) { F = P.style; k = P.styleK; }
@@ -639,7 +680,7 @@
       P.prevDirty = true;
     }
   }
-  // a small canvas of one region in one colour (fill animation, wrong-tap flash)
+  // a small canvas of one region in one color (fill animation, wrong-tap flash)
   function regionSprite(r, rgb, styled) {
     var bx = box2(r), w = bx.x1 - bx.x0 + 1, h = bx.y1 - bx.y0 + 1, c = makeCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, L = P.L2;
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
@@ -698,10 +739,38 @@
       b.classList.toggle('sel', i === P.sel); b.classList.toggle('done', P.remain[i] === 0);
       b.setAttribute('aria-selected', i === P.sel);
       b.querySelector('small').textContent = P.remain[i] ? P.remain[i] : '';
-      b.title = 'Colour ' + (i + 1) + ' · ' + (P.remain[i] ? P.remain[i] + ' left' : 'done');
+      b.title = 'Color ' + (i + 1) + ' · ' + (P.remain[i] ? P.remain[i] + ' left' : 'done') + ' · hold or right-click to change it';
     }
   }
-  $('pbar').addEventListener('click', function (e) { var b = e.target.closest('.pnx-sw'); if (b && P && !barDrag.moved) selectColor(+b.dataset.i); });
+  $('pbar').addEventListener('click', function (e) { var b = e.target.closest('.pnx-sw'); if (swHold.fired) { swHold.fired = false; return; } if (b && P && !barDrag.moved) selectColor(+b.dataset.i); });
+  // hold a color in the bar (or right-click it) to change it
+  var swHold = { t: 0, x: 0, y: 0, fired: false };
+  $('pbar').addEventListener('pointerdown', function (e) {
+    var b = e.target.closest('.pnx-sw'); clearTimeout(swHold.t); swHold.fired = false;
+    if (!b || !P || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    swHold.x = e.clientX; swHold.y = e.clientY;
+    swHold.t = setTimeout(function () { swHold.fired = true; barDrag.id = null; openSwCol(+b.dataset.i); if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {} }, 500);
+  });
+  $('pbar').addEventListener('pointermove', function (e) { if (Math.hypot(e.clientX - swHold.x, e.clientY - swHold.y) > 8) clearTimeout(swHold.t); });
+  ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach(function (ev) { $('pbar').addEventListener(ev, function () { clearTimeout(swHold.t); }); });
+  $('pbar').addEventListener('contextmenu', function (e) { var b = e.target.closest('.pnx-sw'); if (!b || !P) return; e.preventDefault(); clearTimeout(swHold.t); if ($('swcol').hidden) openSwCol(+b.dataset.i); });
+  function openSwCol(i) {
+    var grid = $('swcolGrid'); $('swcol')._i = i; grid.innerHTML = '';
+    $('swcolT').textContent = 'Change color ' + (i + 1);
+    PRESETS.classic.forEach(function (hex) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'pnx-sw'; b.dataset.hex = hex; b.style.background = hex; b.setAttribute('aria-label', hex); grid.appendChild(b);
+    });
+    syncSwCol(); $('swcol').hidden = false;
+  }
+  function syncSwCol() { var i = $('swcol')._i; $('swcolNow').style.background = P.colors[i]; $('swcolIn').value = P.colors[i]; $('swcolReset').hidden = P.colors[i] === P.base[i]; }
+  function closeSwCol() { $('swcol').hidden = true; }
+  function setSwatch(hex) { P.colors[$('swcol')._i] = hex; colorsSoon(); syncSwCol(); }
+  $('swcolGrid').addEventListener('click', function (e) { var b = e.target.closest('.pnx-sw'); if (!b || !P) return; setSwatch(b.dataset.hex); renderPalList(); closeSwCol(); });
+  $('swcolIn').addEventListener('input', function () { if (P) setSwatch(this.value); });
+  $('swcolIn').addEventListener('change', function () { if (P) renderPalList(); });
+  $('swcolReset').addEventListener('click', function () { if (!P) return; setSwatch(P.base[$('swcol')._i]); renderPalList(); closeSwCol(); });
+  $('swcolX').addEventListener('click', closeSwCol);
+  $('swcol').addEventListener('pointerdown', function (e) { if (e.target === $('swcol')) closeSwCol(); });
   // the palette bar scrolls sideways: mouse wheel, mouse drag, the ‹ › buttons, touch swipe (native)
   var pbar = $('pbar'), barDrag = { id: null, moved: false };
   function barEdges() {
@@ -750,10 +819,10 @@
     for (var i = 0; i < P.k; i++) {
       var it = document.createElement('label');
       it.className = 'pnx-pi' + (P.colors[i] !== P.base[i] ? ' edited' : '');
-      it.title = 'Tap to choose a new colour for number ' + (i + 1);
+      it.title = 'Tap to choose a new color for number ' + (i + 1);
       it.innerHTML = '<span class="pnx-sw" style="background:' + P.colors[i] + ';color:' + inkFor(P.colors[i]) + '">' + (i + 1) + '</span>' +
         '<span class="pnx-meta"><b>' + P.colors[i] + '</b><span>' + counts[i] + ' region' + (counts[i] === 1 ? '' : 's') + '</span></span>' +
-        '<input type="color" data-sk="keep" value="' + P.colors[i] + '" data-i="' + i + '" aria-label="Colour ' + (i + 1) + '">';
+        '<input type="color" data-sk="keep" value="' + P.colors[i] + '" data-i="' + i + '" aria-label="Color ' + (i + 1) + '">';
       list.appendChild(it);
     }
   }
@@ -848,12 +917,15 @@
   function giveHint() {
     if (!P) return;
     if (V.prev) setView('prev', false);
+    if (P.nFilled === P.res.count) return toast('Nothing left: it’s all painted');
+    if (!P.remain[P.sel]) selectColor(firstOpenColor(P.sel + 1));   // this color is done: go on to one that isn't
     var list = [];
     for (var r = 0; r < P.res.count; r++) if (!P.filled[r] && P.res.regColor[r] === P.sel) list.push(r);
     if (!list.length) { toast('No ' + (P.sel + 1) + 's left'); return; }
     list.sort(function (a, b) { return P.res.sizes[b] - P.res.sizes[a]; });
     var r0 = list[P.hintI++ % list.length];
     hint = { r: r0, t0: now(), sp: regionSprite(r0, [255, 170, 0]) };
+    view.fitted = false;
     // bring it into view, close enough to read its number
     var rect = viewRect(), px = P.res.poleX[r0], py = P.res.poleY[r0];
     var needS = Math.max(view.s, Math.min(maxScale(), 16 / Math.max(0.5, P.res.font[r0] * V.lab)));
@@ -957,7 +1029,7 @@
     if (ptrs.size === 1) {
       gest = { mode: 'tap', x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, slop: slop(e), id: e.pointerId,
         swipe: V.swipe && !V.prev && !(e.pointerType === 'mouse' && e.shiftKey), col: P.sel, list: [] };
-      gest.hold = setTimeout(function () {
+      if (shown('recolor')) gest.hold = setTimeout(function () {
         if (gest && gest.mode === 'tap') { gest.mode = 'held'; var q = toImage(gest.x0, gest.y0); openRecolor(regionAt(q.x, q.y)); if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {} }
       }, 520);
     } else if (ptrs.size === 2) {
@@ -990,7 +1062,7 @@
     }
     gest.lx = e.clientX; gest.ly = e.clientY;
   });
-  // swipe to fill: every unpainted region of the colour chosen when the swipe began, along the path
+  // swipe to fill: every unpainted region of the color chosen when the swipe began, along the path
   function swipeTo(x1, y1) {
     var x0 = gest.lx, y0 = gest.ly, n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 3));
     for (var i = 1; i <= n; i++) {
@@ -1021,7 +1093,7 @@
   cv.addEventListener('pointerup', endPtr);
   cv.addEventListener('pointercancel', endPtr);
   cv.addEventListener('lostpointercapture', function (e) { if (ptrs.has(e.pointerId)) endPtr(e); });
-  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (!P || FM.on) return; var q = toImage(e.clientX, e.clientY); openRecolor(regionAt(q.x, q.y)); });
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (!P || FM.on || !shown('recolor')) return; var q = toImage(e.clientX, e.clientY); openRecolor(regionAt(q.x, q.y)); });
   cv.addEventListener('pointermove', function (e) { if (FM.on && e.pointerType === 'mouse') { var r = cv.getBoundingClientRect(); FM.hover = { x: e.clientX - r.left, y: e.clientY - r.top }; requestDraw(); } });
   cv.addEventListener('pointerleave', function () { if (FM.hover) { FM.hover = null; requestDraw(); } });
   cv.addEventListener('wheel', function (e) {
@@ -1145,6 +1217,8 @@
     var t = now(), more = false;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
     if (!P) return;
+    var zoomed = (viewAnim ? viewAnim.s1 : view.s) > fitScale() * 1.03;   // Simple shows "Whole picture" only when it's useful
+    if ($('tFit').classList.contains('zoomed') !== zoomed) $('tFit').classList.toggle('zoomed', zoomed);
     if (viewAnim) {
       var k = Math.min(1, (t - viewAnim.t0) / viewAnim.dur), e = ease(k);
       view.s = viewAnim.s0 + (viewAnim.s1 - viewAnim.s0) * e; view.tx = viewAnim.tx0 + (viewAnim.tx1 - viewAnim.tx0) * e; view.ty = viewAnim.ty0 + (viewAnim.ty1 - viewAnim.ty0) * e;
@@ -1159,7 +1233,7 @@
     if (V.under && P.src && !V.prev) { ctx.globalAlpha = V.underA; ctx.drawImage(P.src, 0, 0, w, h); ctx.globalAlpha = 1; }
     if (V.prev) { ensurePreview(); ctx.drawImage(P.prevCv, 0, 0, w, h); }
     else ctx.drawImage(P.fillCv, 0, 0, w, h);
-    // fill animations: the colour grows out from where it was tapped
+    // fill animations: the color grows out from where it was tapped
     if (anims.length) {
       anims = anims.filter(function (a) {
         var k = Math.min(1, (t - a.t0) / a.dur);
@@ -1369,7 +1443,7 @@
         seedBump = (rec.seed || 1) - 1;
         if (!src) P.imgLost = true;
         hideBusy(); renderGallery(); syncTools();
-        $('regionInfo').textContent = res.count + ' regions, ' + res.k + ' colours.';
+        $('regionInfo').textContent = res.count + ' regions, ' + res.k + ' colors.';
         return true;
       });
     }).catch(function (e) { console.error(e); hideBusy(); toast('This puzzle could not be opened: ' + (e && e.message || e)); return false; });

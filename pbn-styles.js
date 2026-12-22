@@ -21,9 +21,9 @@
 
   var LIST = [
     { id: 'flat', label: 'Flat' },
-    { id: 'watercolour', label: 'Watercolour' },
+    { id: 'watercolour', label: 'Watercolor' },
     { id: 'oil', label: 'Oil / impasto' },
-    { id: 'pencil', label: 'Coloured pencil' },
+    { id: 'pencil', label: 'Colored pencil' },
     { id: 'marker', label: 'Marker' },
     { id: 'pointillism', label: 'Pointillism' },
     { id: 'glass', label: 'Stained glass' }
