@@ -8,9 +8,9 @@
 <!-- Pinax — MIT License — Copyright (c) 2026 Brad Stefanov (snicker02). Created with help from Claude AI. -->
 <link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
 <script src="https://snicker02.github.io/snicker-kit.js"></script>
-<link rel="stylesheet" href="pinax.css?v=1.3.0">
+<link rel="stylesheet" href="pinax.css?v=1.4.0">
 <meta name="application-name" content="Pinax">
-<script src="snicker-ui.js?v=1.3.0"></script>
+<script src="snicker-ui.js?v=1.4.0"></script>
 <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
 <script data-goatcounter="https://snicker02.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
@@ -178,7 +178,9 @@
     <button type="button" id="bFocus" title="Paint focus areas on the picture (F)">Mark focus areas</button>
     <button type="button" id="bFocusClear" title="Make the puzzle again without focus areas">Remove focus areas</button>
   </div>
-  <div class="row" data-wide><label for="sFocusCols">Colours for focus areas</label><input type="range" id="sFocusCols" min="2" max="16" step="1" value="6"><span class="val" id="sFocusColsV">6</span></div>
+  <div class="row" data-wide><label for="sFocusCols">Colours for focus areas</label><input type="range" id="sFocusCols" min="2" max="16" step="1" value="8"><span class="val" id="sFocusColsV">8</span></div>
+  <div class="row" data-wide><label for="sBlend">Blend painted shades</label><input type="range" id="sBlend" min="0" max="1" step="0.05" value="0.4"><span class="val" id="sBlendV">40%</span></div>
+  <p class="pnx-note">Blending: as you paint a focus area, neighbouring shades melt into each other like wet paint, and the lines between them go, so faces look softly shaded. Glasses, eyes and other strong edges stay sharp. Turn it down (or off) for flat shapes.</p>
   <p class="pnx-note" id="focusInfo">Load a picture first.</p>
 </section>
 
@@ -212,7 +214,7 @@
   </div>
   <div id="gallery" class="pnx-gallery" data-sk="keep"></div>
   <p class="pnx-note" id="storeInfo"></p>
-  <p class="pnx-credit">Pinax v1.3.0 · MIT · © 2026 Brad Stefanov (snicker02)<br>Created with help from Claude AI</p>
+  <p class="pnx-credit">Pinax v1.4.0 · MIT · © 2026 Brad Stefanov (snicker02)<br>Created with help from Claude AI</p>
 </section>
 
 </div>
@@ -220,8 +222,8 @@
 <input type="file" id="fPick" accept="image/*" hidden>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
 
-<script src="pbn-core.js?v=1.3.0"></script>
-<script src="pbn-styles.js?v=1.3.0"></script>
-<script src="app.js?v=1.3.0"></script>
+<script src="pbn-core.js?v=1.4.0"></script>
+<script src="pbn-styles.js?v=1.4.0"></script>
+<script src="app.js?v=1.4.0"></script>
 </body>
 </html>

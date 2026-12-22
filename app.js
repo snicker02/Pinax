@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var APP = 'Pinax', VERSION = '1.3.0', NS = 'Pinax.';
+  var APP = 'Pinax', VERSION = '1.4.0', NS = 'Pinax.';
   var PBN = window.PBN, STY = window.PBNStyles;
 
   var PRESETS = {
@@ -17,8 +17,8 @@
     grey: ['#ffffff', '#e6e6e6', '#cccccc', '#b3b3b3', '#999999', '#808080', '#666666', '#4d4d4d', '#333333', '#1a1a1a', '#000000']
   };
   var SMOOTH_NAMES = ['Off', 'Light', 'Medium', 'Strong'];
-  var DEF = { size: 900, smooth: 1, colors: 16, palMode: 'image', minSize: 60, thin: true, focusColors: 6 };
-  var DEFV = { line: 0.7, lab: 1, labMin: 7, num: true, under: false, underA: 0.3, prev: false, hi: false, anim: true, confirm: true, full: false, style: 'flat', styleK: 1, swipe: false, fmSize: 30 };
+  var DEF = { size: 900, smooth: 1, colors: 16, palMode: 'image', minSize: 60, thin: true, focusColors: 8 };
+  var DEFV = { line: 0.7, lab: 1, labMin: 7, num: true, under: false, underA: 0.3, prev: false, hi: false, anim: true, confirm: true, full: false, style: 'flat', styleK: 1, swipe: false, fmSize: 30, blend: 0.4 };
 
   /* ---------------- small helpers ---------------- */
   function $(id) { return document.getElementById(id); }
@@ -150,6 +150,7 @@
     $('sUnderV').textContent = Math.round($('sUnder').value * 100) + '%';
     $('sStyleKV').textContent = Math.round($('sStyleK').value * 100) + '%';
     $('sFocusColsV').textContent = $('sFocusCols').value;
+    $('sBlendV').textContent = +$('sBlend').value ? Math.round($('sBlend').value * 100) + '%' : 'Off';
     $('fmSizeV').textContent = $('fmSize').value + ' px';
     kitSync();
   }
@@ -174,7 +175,7 @@
   }
   function viewToControls() {
     $('sLine').value = V.line; $('sLab').value = V.lab; $('sLabMin').value = V.labMin; $('sUnder').value = V.underA;
-    $('sStyleK').value = V.styleK; $('sStyle').value = V.style; $('cSwipe').checked = V.swipe;
+    $('sStyleK').value = V.styleK; $('sStyle').value = V.style; $('cSwipe').checked = V.swipe; $('sBlend').value = V.blend;
     $('cNum').checked = V.num; $('cUnder').checked = V.under; $('cPrev').checked = V.prev; $('cHi').checked = V.hi; $('cAnim').checked = V.anim; $('cConfirm').checked = V.confirm;
     readouts(); syncTools();
   }
@@ -229,6 +230,11 @@
     $('fmCancel').onclick = focusCancel; $('fmDone').onclick = focusDone;
     $('fmSize').addEventListener('input', function () { V.fmSize = +$('fmSize').value; saveView(); readouts(); requestDraw(); });
     $('fmSize').value = V.fmSize || 30;
+    $('sBlend').value = V.blend; var blT = 0;
+    $('sBlend').addEventListener('input', function () {
+      V.blend = +$('sBlend').value; saveView(); readouts();
+      if (P && P.focus) clearTimeout(blT), blT = setTimeout(function () { blT = 0; blendSetup(); P.prevDirty = true; if (V.prev) ensurePreview(); requestDraw(); }, 220);
+    });
     $('bStyleAll').onclick = function () { if (P) showStyleSheet(); else toast('Load a picture first'); };
     $('cConfirm').addEventListener('change', function () {
       V.confirm = $('cConfirm').checked; saveView();
@@ -553,6 +559,64 @@
       if (f[r]) ink(d, o, p, rgb[rc[r]]); else d[o + 3] = 0;
     }
     P.fillCtx.putImageData(P.fillImg, 0, 0);
+    blendSetup();
+  }
+
+  /* blending in focus areas: painted shades melt into their painted neighbours, like blending wet paint, so a face reads
+     as soft shading instead of flat steps. Strong edges (glasses, eyes, the mouth) stay. It is a layer drawn above the
+     outlines, so the line between two painted shades goes too; it never touches unpainted regions. */
+  function blendParams() {
+    var k = V.blend, sc = P.sc, sigS = (1 + 4 * k) * sc;
+    return { k: k, R: Math.ceil(sigS * 1.6), sigS: sigS, sigR: 10 + 16 * k, it: 2 };
+  }
+  function blendSetup() {
+    P.blendCv = null; P.prevBlendCv = null;
+    if (!P.focus || !(V.blend > 0)) return;
+    var W = P.w * P.sc, Hh = P.h * P.sc, m = P.focus.m, w = P.w, h = P.h, x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) if (m[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return;
+    P.blendSoft = PBN.feather(m, w, h, 3);
+    P.blendBox = [x0 * P.sc, y0 * P.sc, (x1 + 1) * P.sc - 1, (y1 + 1) * P.sc - 1];
+    P.blendCv = makeCanvas(W, Hh); P.blendCtx = P.blendCv.getContext('2d'); P.blendImg = P.blendCtx.createImageData(W, Hh);
+    blendRect(P.fillImg.data, P.blendImg, P.blendBox[0], P.blendBox[1], P.blendBox[2], P.blendBox[3]);
+    P.blendCtx.putImageData(P.blendImg, 0, 0);
+  }
+  // blend the painted pixels of layer rect x0..x1, y0..y1 (and everything its change reaches) from src into dst
+  function blendRect(src, dst, x0, y0, x1, y1) {
+    var b = P.blendBox, sc = P.sc, W = P.w * sc, Hh = P.h * sc, pr = blendParams(), M = pr.R * pr.it + 1;
+    var ox0 = Math.max(b[0], x0 - M), oy0 = Math.max(b[1], y0 - M), ox1 = Math.min(b[2], x1 + M), oy1 = Math.min(b[3], y1 + M);
+    if (ox0 > ox1 || oy0 > oy1) return null;
+    var ex0 = Math.max(0, ox0 - M), ey0 = Math.max(0, oy0 - M), ex1 = Math.min(W - 1, ox1 + M), ey1 = Math.min(Hh - 1, oy1 + M);
+    var ew = ex1 - ex0 + 1, eh = ey1 - ey0 + 1, n = ew * eh, fm = P.focus.m, w = P.w;
+    var A = new Float32Array(n * 3), B = new Float32Array(n * 3), ok = new Uint8Array(n);
+    for (var y = 0; y < eh; y++) for (var x = 0; x < ew; x++) {
+      var gx = x + ex0, gy = y + ey0, o = (gy * W + gx) * 4, i = y * ew + x;
+      if (src[o + 3] && fm[((gy / sc) | 0) * w + ((gx / sc) | 0)]) { ok[i] = 1; A[i * 3] = src[o]; A[i * 3 + 1] = src[o + 1]; A[i * 3 + 2] = src[o + 2]; }
+    }
+    var R = pr.R, ws = new Float32Array(2 * R + 1), inv = 1 / (2 * pr.sigR * pr.sigR * 3);
+    for (var t = -R; t <= R; t++) ws[t + R] = Math.exp(-(t * t) / (2 * pr.sigS * pr.sigS));
+    function pass(S, D, dx, dy) {   // one direction of an edge-aware (bilateral) blur among painted focus pixels
+      for (var y = 0; y < eh; y++) for (var x = 0; x < ew; x++) {
+        var i = y * ew + x; if (!ok[i]) continue;
+        var r0 = S[i * 3], g0 = S[i * 3 + 1], b0 = S[i * 3 + 2], sr = 0, sg = 0, sb = 0, sw = 0;
+        for (var t = -R; t <= R; t++) {
+          var xx = x + t * dx, yy = y + t * dy; if (xx < 0 || yy < 0 || xx >= ew || yy >= eh) continue;
+          var j = yy * ew + xx; if (!ok[j]) continue;
+          var dr = S[j * 3] - r0, dg = S[j * 3 + 1] - g0, db = S[j * 3 + 2] - b0, wt = ws[t + R] * Math.exp(-(dr * dr + dg * dg + db * db) * inv);
+          sr += S[j * 3] * wt; sg += S[j * 3 + 1] * wt; sb += S[j * 3 + 2] * wt; sw += wt;
+        }
+        D[i * 3] = sr / sw; D[i * 3 + 1] = sg / sw; D[i * 3 + 2] = sb / sw;
+      }
+    }
+    for (var it = 0; it < pr.it; it++) { pass(A, B, 1, 0); pass(B, A, 0, 1); }
+    var d = dst.data, soft = P.blendSoft;
+    for (y = oy0; y <= oy1; y++) for (x = ox0; x <= ox1; x++) {
+      var o2 = (y * W + x) * 4, i2 = (y - ey0) * ew + (x - ex0);
+      if (!ok[i2]) { d[o2 + 3] = 0; continue; }
+      d[o2] = A[i2 * 3]; d[o2 + 1] = A[i2 * 3 + 1]; d[o2 + 2] = A[i2 * 3 + 2];
+      d[o2 + 3] = Math.round(255 * Math.min(1, soft[((y / sc) | 0) * w + ((x / sc) | 0)] * 1.15));
+    }
+    return [ox0, oy0, ox1, oy1];
   }
   // the 2x box around a region (Scale2x can reach one pixel past the region's own box)
   function box2(r) {
@@ -569,6 +633,11 @@
       if (on) ink(d, o, p, c); else d[o + 3] = 0;
     }
     P.fillCtx.putImageData(P.fillImg, 0, 0, bx.x0, bx.y0, bx.x1 - bx.x0 + 1, bx.y1 - bx.y0 + 1);
+    if (P.blendCv) {
+      var q = blendRect(P.fillImg.data, P.blendImg, bx.x0, bx.y0, bx.x1, bx.y1);
+      if (q) P.blendCtx.putImageData(P.blendImg, 0, 0, q[0], q[1], q[2] - q[0] + 1, q[3] - q[1] + 1);
+      P.prevDirty = true;
+    }
   }
   // a small canvas of one region in one colour (fill animation, wrong-tap flash)
   function regionSprite(r, rgb, styled) {
@@ -589,6 +658,12 @@
     var g = P.prevCv.getContext('2d'), im = g.createImageData(W, Hh), d = im.data, L = P.L2, rc = P.res.regColor, rgb = P.rgb;
     for (var p = 0, o = 0; p < L.length; p++, o += 4) ink(d, o, p, rgb[rc[L[p]]]);
     g.putImageData(im, 0, 0); P.prevDirty = false;
+    // the finished preview blends too
+    P.prevBlendCv = null;
+    if (P.blendCv) {
+      var bc = makeCanvas(W, Hh), bg = bc.getContext('2d'), bi = bg.createImageData(W, Hh), b = P.blendBox;
+      blendRect(d, bi, b[0], b[1], b[2], b[3]); bg.putImageData(bi, 0, 0); P.prevBlendCv = bc;
+    }
   }
   function buildHighlight() {
     if (!P) return;
@@ -1108,6 +1183,8 @@
     }
     if (close) strokeEdges(s);
     else { ctx.globalAlpha = V.prev ? V.line * 0.3 : V.line; ctx.drawImage(P.lineCv, 0, 0, w, h); ctx.globalAlpha = 1; }
+    var bl = V.prev ? P.prevBlendCv : P.blendCv;
+    if (bl) { ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * view.tx, dpr * view.ty); ctx.imageSmoothingEnabled = !close; ctx.drawImage(bl, 0, 0, w, h); }
     // hint ring (screen space)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (hint) {
@@ -1159,9 +1236,10 @@
     var c = makeCanvas(W, Hh), g = c.getContext('2d'), k = W / P.w;
     g.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, Hh);
-    if (kind === 'preview') { ensurePreview(); g.drawImage(P.prevCv, 0, 0, W, Hh); g.globalAlpha = 0.18; g.drawImage(P.lineCv, 0, 0, W, Hh); g.globalAlpha = 1; return c; }
+    if (kind === 'preview') { ensurePreview(); g.drawImage(P.prevCv, 0, 0, W, Hh); g.globalAlpha = 0.18; g.drawImage(P.lineCv, 0, 0, W, Hh); g.globalAlpha = 1; if (P.prevBlendCv) g.drawImage(P.prevBlendCv, 0, 0, W, Hh); return c; }
     if (kind === 'art') g.drawImage(P.fillCv, 0, 0, W, Hh);
     g.globalAlpha = kind === 'template' ? Math.max(0.55, V.line) : V.line; g.drawImage(P.lineCv, 0, 0, W, Hh); g.globalAlpha = 1;
+    if (kind === 'art' && P.blendCv) g.drawImage(P.blendCv, 0, 0, W, Hh);
     var res = P.res; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = kind === 'template' ? '#333338' : '#4b4b57';
     var minF = kind === 'template' ? 5 : 4;
     for (var r = 0; r < res.count; r++) {
@@ -1355,7 +1433,7 @@
   // a handle for tests and the console
   window.Pinax = { version: VERSION, get puzzle() { return P; }, get view() { return view; }, get history() { return H; }, tap: tap, toImage: toImage, regionAt: regionAt,
     selectColor: selectColor, undo: undo, redo: redo, openPuzzle: openPuzzle, deletePuzzle: deletePuzzle, newPuzzle: newPuzzle, loadSample: loadSample,
-    applySettings: applySettings, openGuide: openGuide,
+    applySettings: applySettings, openGuide: openGuide, blendSetup: blendSetup,
     focusStart: focusStart, focusDone: focusDone, focusCancel: focusCancel, focusUndo: focusUndo, focusApply: focusApply, focusState: function () { return FM; }, setStyle: setStyle, zoomStep: zoomStep, showStyleSheet: showStyleSheet, exportArt: exportArt, renderTo: renderTo, setRegionNumber: setRegionNumber, giveHint: giveHint, fitView: fitView, zoomAt: zoomAt,
     setColor: function (i, hex) { P.colors[i] = hex; renderPalList(); afterColors(); }, saveState: saveState, saveHeavy: saveHeavy, draw: draw, kit: function () { return kit; } };
 })();

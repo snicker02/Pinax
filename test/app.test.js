@@ -293,6 +293,17 @@ function dump(w) { const o = {}; for (let i = 0; i < w.localStorage.length; i++)
     await until(() => Pz.puzzle !== Q2 && d2.getElementById('busy').hidden, 30000, 'puzzle with focus areas');
     const Q3 = Pz.puzzle; assert(Q3.focus && Q3.focus.w === Q3.w, 'focus areas kept with the puzzle');
     assert(/cover \d+%/.test(d2.getElementById('focusInfo').textContent));
+    // blending: paint the regions inside the focus area; the blend layer covers painted focus pixels only
+    { const F = Q3.focus.m, rs = new Set(); for (let r = 0; r < Q3.res.count; r++) { const x = Math.floor(Q3.res.poleX[r]), y = Math.floor(Q3.res.poleY[r]); if (F[y * Q3.w + x]) rs.add(r); }
+      assert(rs.size >= 2, 'regions inside the focus area'); assert(Q3.blendCv, 'blend layer made');
+      const list = [...rs]; list.forEach(r => { Pz.selectColor(Q3.res.regColor[r]); Pz.tap(Q3.res.poleX[r], Q3.res.poleY[r]); }); await sleep(600);
+      const at = r => { const x = Math.floor(Q3.res.poleX[r]) * Q3.sc, y = Math.floor(Q3.res.poleY[r]) * Q3.sc; return Q3.blendImg.data[(y * Q3.w * Q3.sc + x) * 4 + 3]; };
+      assert(list.some(r => at(r) > 0), 'painted focus pixels are blended');
+      let outside = 0; const bd = Q3.blendImg.data, fd = Q3.fillImg.data; for (let i = 3; i < bd.length; i += 4) if (bd[i] && !fd[i]) outside++;
+      assert.strictEqual(outside, 0, 'blending never covers unpainted pixels');
+      const sb = d2.getElementById('sBlend'); sb.value = 0; sb.dispatchEvent(new W3.Event('input')); await sleep(400);
+      assert(!Q3.blendCv, 'blend off'); sb.value = 0.4; sb.dispatchEvent(new W3.Event('input')); await sleep(400); assert(Q3.blendCv, 'blend back on');
+      console.log(`  ok blending: ${list.length} focus regions painted, blended, never over unpainted pixels, slider off/on`); }
     await sleep(300);
     const rec = JSON.parse(W3.localStorage.getItem('Pinax.p.' + Q3.id)); assert(rec.fm, 'focus areas saved');
     await Pz.openPuzzle(Q3.id); assert(Pz.puzzle.focus && Pz.puzzle.focus.m.length === Q3.w * Q3.h, 'focus areas restored'); const P3open = Pz.puzzle;

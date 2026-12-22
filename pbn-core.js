@@ -515,7 +515,7 @@
     return idx;
   }
 
-  var PBN = { version: '1.3.0', run: run, build: build, fonts: fonts, components: components, cleanup: cleanup, kmeans: kmeans,
+  var PBN = { version: '1.4.0', run: run, build: build, fonts: fonts, components: components, cleanup: cleanup, kmeans: kmeans,
     nearest: nearest, nearestFocus: nearestFocus, focusSmooth: focusSmooth, feather: feather, bilateral: bilateral, toLab: toLab, modeFilter: modeFilter, renumber: renumber, distanceToEdges: distanceToEdges,
     labelFont: labelFont, scale2x: scale2x, edgeMask: edgeMask, encodeIdx: encodeIdx, decodeIdx: decodeIdx,
     rgb2lab: rgb2lab, lab2rgb: lab2rgb, hex2rgb: hex2rgb, rgb2hex: rgb2hex, hex2lab: hex2lab, lab2hex: lab2hex, mulberry32: mulberry32 };

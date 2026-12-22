@@ -4,7 +4,7 @@
 
 Unlike most paint-by-numbers apps, **you choose every colour**: change any palette colour and every region with that number follows, give a single region a different number, lock the palette, or start from a preset palette.
 
-Version 1.3.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
+Version 1.4.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
 
 ## Using it
 
@@ -18,7 +18,7 @@ New to it? Press **Guide** at the top (or G) for a short how-to and what each bu
    - Tools on the view: zoom out/in, fit, swipe to fill, highlight every region of this number, hint, undo/redo, numbers on/off, the original picture faintly underneath, finished-colour preview, full view.
 3. **Colours** (Palette): tap a colour to change it, live. *Colours come from* the picture, a **locked** palette (keeps your colours when you re-make the puzzle) or a preset (Classic paints, Pastels, Earth tones, Vivid, Portrait, Greys). *Re-generate palette* tries a fresh mix from the picture.
 4. **Paint style** (Paint): how painted regions look: Flat, Watercolour, Oil paint, Coloured pencil, Marker, Pointillism or Stained glass, with a texture-strength slider. *See all styles* shows them side by side on your picture. Each puzzle keeps its own style, and saved images use it.
-5. **Focus areas** (Focus): for faces and skin. *Mark focus areas*, paint over the faces (brush and eraser, two fingers or Shift+drag to move, Enter or *Done* when finished), and the puzzle is made again. Inside a focus area the picture is smoothed harder, it gets its own colours (*Colours for focus areas*, 2–16) picked from just those pixels, and pixels match colours by lightness first, so a face becomes gentle steps of light and shadow instead of pink and orange blotches. Focus areas are saved with the puzzle.
+5. **Focus areas** (Focus): for faces and skin. *Mark focus areas*, paint over the faces (brush and eraser, two fingers or Shift+drag to move, Enter or *Done* when finished), and the puzzle is made again. Inside a focus area the picture is smoothed harder, it gets its own colours (*Colours for focus areas*, 2–16) picked from just those pixels, and pixels match colours by lightness first, so a face becomes gentle steps of light and shadow instead of pink and orange blotches. Focus areas are saved with the puzzle. *Blend painted shades* (default 40%) melts neighbouring painted shades inside focus areas into each other, like blending wet paint, and removes the lines between them, so a painted face looks softly shaded; strong edges such as glasses and eyes stay. It only touches painted regions, it's live, and saved pictures include it. *Colours for focus areas* now defaults to 8.
 6. **Regions**: smallest region size, merge thin slivers, outline darkness, number size.
 7. **Puzzles**: progress saves automatically. Open or delete saved puzzles here.
 8. **Export** (top bar): the artwork as PNG/JPG/WebP at any size, a **printable template** (outlines, numbers and a colour key), or the finished colours. Files are named `Pinax YYMMDDHHmm.png`.
@@ -76,6 +76,7 @@ node test/app.test.js /path/to/snicker02.github.io
 
 ## Changelog
 
+- **1.4.0**: **Blend painted shades** in focus areas (default 40%): painted shades melt into their painted neighbours and the lines between them go, so faces look softly shaded instead of stepped; glasses, eyes and other strong edges stay. Focus areas now get 8 colours by default (was 6).
 - **1.3.0**: **Focus areas**: paint over faces (or anything) to give them smooth, natural shading: their own colours, matched by light and shadow, and extra smoothing. Up to **64 colours** (was 40).
 - **1.2.0**: a **Guide** button at the top (also on the welcome screen, and the G key) with simple how-to-play steps and a legend of the picture's buttons.
 - **1.1.0**: paint styles (watercolour, oil paint, coloured pencil, marker, pointillism, stained glass) with a strength slider and a side-by-side chooser, kept per puzzle and used in exports. Zoom in/out buttons (and + − keys). Swipe to fill: drag across regions to paint them, undone in one step.
