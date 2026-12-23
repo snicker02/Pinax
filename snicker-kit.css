@@ -1,5 +1,5 @@
 /*!
- * snicker-kit.css v0.6.0+setups (Pinax's own copy, see snicker-kit.js) — shared desktop control system for Brad Stefanov (snicker02) apps
+ * snicker-kit.css v0.6.0+setups.2 (Pinax's own copy, see snicker-kit.js) — shared desktop control system for Brad Stefanov (snicker02) apps
  * MIT License — Copyright (c) 2026 Brad Stefanov (snicker02)
  * Pairs with snicker-kit.js. Colors are plain hex/rgba so snicker-ui.js themes remap them.
  */
@@ -546,3 +546,13 @@ body.sk.tabbed.sk-nosecs .sk-split, body.sk.tabbed.sk-nosecs .sk-tabbar, body.sk
 }
 body.sk.tabbed .sk-lv { margin-right: 2px; }
 body.sk.tabbed .sk-brand { padding-right: 4px; }
+/* Simple on an upright phone: the setups on one row, the buttons on the next, so none is scrolled out of sight */
+@media (max-width: 760px) and (orientation: portrait) {
+  body.sk.tabbed.sk-simple .sk-top { flex-wrap: wrap; height: auto; overflow: visible; padding-top: 4px; padding-bottom: 4px; row-gap: 4px; }
+  body.sk.tabbed.sk-simple .sk-top > * { order: 2; }
+  body.sk.tabbed.sk-simple .sk-top > .sk-brand, body.sk.tabbed.sk-simple .sk-top > .sk-lv { order: 0; }
+  body.sk.tabbed.sk-simple .sk-top::before { display: block; position: static; order: 1; flex: 0 0 100%; width: 100%; height: 0; margin: 0; background: none; }   /* the row break */
+  body.sk.tabbed.sk-simple .sk-top::after { display: none; }
+  body.sk.tabbed.sk-simple .sk-lv { flex: 1; margin-right: 0; }
+  body.sk.tabbed.sk-simple .sk-lv button { flex: 1; }
+}

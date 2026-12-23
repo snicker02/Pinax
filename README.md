@@ -4,7 +4,7 @@
 
 Unlike most paint-by-numbers apps, **you choose every color**: change any palette color and every region with that number follows, give a single region a different number, lock the palette, or start from a preset palette.
 
-Version 1.5.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
+Version 1.6.0 · runs in the browser, on phones and computers · no installs, no accounts. Everything stays on your device.
 
 ## Using it
 
@@ -78,6 +78,7 @@ node test/app.test.js /path/to/snicker02.github.io
 
 ## Changelog
 
+- **1.6.0** — **Simple** now has the theme picker, fullscreen and help buttons too, and Pinax joins the shared **shelf**: take a picture from any of the other apps, or put your painting there.
 - **1.5.0** — Pinax now opens in **Simple**: choose a picture, pick Easy, Medium or Detailed, paint, highlight a color, undo, and save. **My setup** shows only the settings you tick, and **Full** has everything as before. Hold a color in the bar to change it.
 - **1.4.0**: **Blend painted shades** in focus areas (default 40%): painted shades melt into their painted neighbours and the lines between them go, so faces look softly shaded instead of stepped; glasses, eyes and other strong edges stay. Focus areas now get 8 colors by default (was 6).
 - **1.3.0**: **Focus areas**: paint over faces (or anything) to give them smooth, natural shading: their own colors, matched by light and shadow, and extra smoothing. Up to **64 colors** (was 40).
