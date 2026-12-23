@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var APP = 'Pinax', VERSION = '1.5.0', NS = 'Pinax.';
+  var APP = 'Pinax', VERSION = '1.6.0', NS = 'Pinax.';
   var PBN = window.PBN, STY = window.PBNStyles;
 
   var PRESETS = {
@@ -105,7 +105,7 @@
             { id: 'view', title: 'View', icon: 'lens', el: $('secView') },
             { id: 'puzzles', title: 'Puzzles', icon: 'layers', el: $('secPuzzles') }
           ],
-          actions: { open: function () { $('fPick').click(); }, reset: function () { resetAll(); } },
+          actions: { open: function () { $('fPick').click(); }, reset: function () { resetAll(); }, shelf: function () { /* SnickerShelf.mount listens to the button */ } },
           presets: false, presetFiles: false,
           levels: {
             simple: ['top.open', 'top.export', 'detail', 'tool.undo', 'tool.hi', 'tool.fit', 'guide'],
@@ -1503,6 +1503,17 @@
   var cur = lsGet('current', null);
   if (cur && lsGet('p.' + cur, null)) openPuzzle(cur);
   else $('welcome').hidden = false;
+
+  // the shared shelf: take a picture from it, or put the painting on it
+  if (kit && kit.shelfButton) {
+    if (window.SnickerShelf) SnickerShelf.mount({
+      app: APP, button: kit.shelfButton,
+      onImage: function (f) { (function go() { if (busy) setTimeout(go, 100); else loadFile(f); })(); },   // the last puzzle may still be opening
+      getImage: function () { if (!P) throw new Error('choose a picture first'); finishAnims(); return renderTo(P.w * 2, P.h * 2, 'art'); },
+      getMeta: function () { return { name: P ? P.name : '' }; }
+    });
+    else kit.shelfButton.hidden = true;   // offline: nothing to open
+  }
 
   // a handle for tests and the console
   window.Pinax = { version: VERSION, get puzzle() { return P; }, get view() { return view; }, get history() { return H; }, tap: tap, toImage: toImage, regionAt: regionAt,

@@ -1,5 +1,5 @@
 /*!
- * snicker-kit.js v0.6.0+setups — shared desktop control system for Brad Stefanov (snicker02) apps
+ * snicker-kit.js v0.6.0+setups.2 — shared desktop control system for Brad Stefanov (snicker02) apps
  * Pinax's own copy: the shared kit 0.6.0 plus the Simple / My setup / Full setups (opts.levels). Only Pinax loads it;
  * changes to the shared kit on snicker02.github.io have to be brought over by hand.
  * MIT License — Copyright (c) 2026 Brad Stefanov (snicker02)
@@ -49,7 +49,8 @@
  *           square: [512, 1024, ...] square sizes (aspect 1);  source: () => [w, h] the picture's own size (full / 50% / 2× ...);
  *           extra: [{ label, run(o) }] more buttons in the panel;  defaults: { fmt: 'jpg', q: 0.9 }
  *   opts.levels = {   three setups in the top bar: Simple (fixed list) · My setup (the user's own list) · Full (everything)
- *     simple: ['controlId' | 'paramId' | 'itemId' | 'top.open' ...],   // what Simple shows; the first visit opens in Simple
+ *     simple: ['controlId' | 'paramId' | 'itemId' | 'top.open' ...],   // what Simple shows; the first visit opens in Simple.
+ *                                // Theme, Shelf, Fullscreen and Help are always there, so don't list them
  *     items: [{ id, label, group, tip, els: [element, ...] }],         // things outside the sections, e.g. tools on the view
  *     labels: { open: 'Choose picture', export: 'Save' },              // top-bar names while in Simple
  *     save(kit),                 // what the Export button does in Simple (default: export with the last settings)
@@ -67,7 +68,7 @@
 (function () {
   'use strict';
   if (window.SnickerKit) return;
-  var VERSION = '0.6.0+setups';
+  var VERSION = '0.6.0+setups.2';
   var PHONE_Q = '(max-width: 760px), (max-height: 500px) and (orientation: landscape)';
 
   var ICONS = {
@@ -266,11 +267,13 @@
     // Simple shows the app's fixed list, My setup the user's own (it starts as a copy of Simple), Full everything.
     // They only hide and show things: values, the picture and the app's state never change.
     var L = opts.levels || null, topItems = [], lvPick = null, lvT = 0;
+    // every app's Simple has the theme picker, shelf, fullscreen and help, whether or not its list names them
+    var lvSimple = L ? ['top.theme', 'top.shelf', 'top.full', 'top.help'].reduce(function (a, id) { return a.indexOf(id) < 0 ? a.concat(id) : a; }, L.simple) : [];
     if (L) kit.level = /^(simple|my|full)$/.test(st.level) ? st.level : 'simple';
     if (kit.level === 'my' && !Array.isArray(st.my)) kit.level = 'simple';
     function lvOn() { return L ? kit.level : 'full'; }
     function lvKey(id) { return String(id).replace(/^a\./, ''); }
-    function lvShown(id) { var v = lvOn(); return v === 'full' || (v === 'simple' ? L.simple : st.my).indexOf(lvKey(id)) >= 0; }
+    function lvShown(id) { var v = lvOn(); return v === 'full' || (v === 'simple' ? lvSimple : st.my).indexOf(lvKey(id)) >= 0; }
     kit.itemShown = lvShown;
     function topItem(id, label) { topItems.push({ id: 'top.' + id, label: label, group: 'Top bar', els: Array.prototype.slice.call(arguments, 2) }); }
     function lvItems() {
@@ -322,7 +325,7 @@
     kit.setLevel = function (v, byUser) {
       if (!L || !/^(simple|my|full)$/.test(v)) return;
       var first = v === 'my' && !Array.isArray(st.my);
-      if (first) st.my = L.simple.slice();
+      if (first) st.my = lvSimple.slice();
       if (typeof closeXp === 'function') closeXp();
       closeMenu(); closeResults();
       kit.level = st.level = v; persist();
@@ -381,7 +384,7 @@
       find.addEventListener('input', function () { fill(); });
       lvPick.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); lvPicker(false); } });
       lvPick.querySelector('.sk-x').onclick = lvPick.querySelector('[data-a=done]').onclick = function () { lvPicker(false); };
-      lvPick.querySelector('[data-a=simple]').onclick = function () { st.my = L.simple.slice(); lvPut([], true); refill(); };
+      lvPick.querySelector('[data-a=simple]').onclick = function () { st.my = lvSimple.slice(); lvPut([], true); refill(); };
       fill(); document.body.appendChild(lvPick);
     }
     // right-click a field: hide it (My setup), or add it to / take it out of My setup (Full)
@@ -389,9 +392,9 @@
       var c = e.target.closest && e.target.closest('.sk-pal .sk-cell, .sk-panel .sk-cell'); if (!c || lvOn() === 'simple') return;
       var it = lvItems().filter(function (x) { return x.els.indexOf(c) >= 0; })[0]; if (!it) return;
       e.preventDefault();
-      var full = lvOn() === 'full', my = Array.isArray(st.my) ? st.my : null, inMy = (my || L.simple).indexOf(it.id) >= 0;
+      var full = lvOn() === 'full', my = Array.isArray(st.my) ? st.my : null, inMy = (my || lvSimple).indexOf(it.id) >= 0;
       menu(c, [{ head: it.label }, { icon: inMy ? 'close' : 'plus', label: full ? (inMy ? 'Remove from My setup' : 'Add to My setup') : 'Hide this setting', run: function () {
-        if (!my) st.my = L.simple.slice();
+        if (!my) st.my = lvSimple.slice();
         lvPut([it.id], !inMy); kit.toast(full ? (inMy ? 'Removed from My setup' : 'Added to My setup') : 'Hidden. “Add or remove” brings it back');
       } }]);
     });
